@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inside the Body 2050 · Print Me a Heart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..600&family=Newsreader:opsz,wght@6..72,400..500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<style>
+/* Print Me a Heart: a Future Expo 2050 zone. Visitors walk through a park inside the body of 2050.
+   Interface palette: dark warm neutrals and one artery red. Room colors live on the map and the 3D signs only. */
+:root{--bg:#171010;--panel:rgba(29,21,21,.94);--card:#1d1515;--raised:#2a1f1e;--line:rgba(244,233,226,.1);--ink:#f4e9e2;--sec:#bfaea6;--mute:#9c8b84;
+  --red:#d8323f;--red2:#c12935;--ok:#5cc792;--bad:#ff8a8d;--ease:cubic-bezier(.22,1,.36,1);--serif:Newsreader,Georgia,serif;--sans:"Instrument Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:400 16px/24px var(--sans)}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+h1,h2,h3,p{margin:0}h1,h2,.big{font-family:var(--serif);font-weight:500}b{font-weight:500}
+button{cursor:pointer;font-family:inherit;color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+kbd,#act::after{display:inline-block;min-width:20px;height:20px;padding:0 4px;border-radius:4px;background:var(--raised);border:1px solid var(--line);color:var(--sec);font:500 12px/18px var(--sans);text-align:center}
+.stack rect{fill:var(--ink);opacity:.2;transition:opacity .5s var(--ease),fill .5s var(--ease)}.stack rect.on{fill:#ec4a56;opacity:1}
+
+/* on-screen controls */
+#hud,#ride,#sub,#pr,#keys,#voice,#narr,#tip{background:var(--panel);border:1px solid var(--line)}
+#hud{position:fixed;top:16px;left:16px;z-index:3;display:flex;gap:12px;align-items:center;border-radius:12px;padding:12px 16px 12px 12px}
+#hud .stack{width:40px;height:36px}
+#hud small{display:block;color:var(--sec);font-size:14px;line-height:20px}
+#hud b{display:block;font-size:18px;line-height:24px}
+#bar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:3;display:flex}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid transparent;border-radius:10px;padding:8px 20px;font-size:16px;line-height:24px;font-weight:500;background:var(--red);color:#fff;transition:background-color .15s var(--ease),transform .15s var(--ease)}
+.btn:hover{background:var(--red2)}.btn:active{transform:scale(.98)}
+.btn.alt{background:var(--raised);color:var(--ink);border-color:var(--line)}.btn.alt:hover{background:#362928}
+#act::after{content:"E";margin-left:4px;background:rgba(0,0,0,.2);border-color:transparent;color:#fff}
+#sub{cursor:pointer;position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:max-content;max-width:min(640px,90vw);border-radius:12px;padding:12px 16px;opacity:0;transition:opacity .2s var(--ease);z-index:5;pointer-events:none}
+#sub.on{opacity:1;pointer-events:auto}#sub small{display:block;margin-top:8px;color:var(--mute);font-size:12px;line-height:16px}
+#sub p+p{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;line-height:20px;color:var(--sec)}
+#pr.on~#sub{bottom:240px}
+#map{position:fixed;top:16px;right:16px;z-index:3;width:180px;height:180px;border-radius:50%;border:1px solid var(--line);background:var(--panel)}
+#flash{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0}
+#ride{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:4;display:none;gap:24px;border-radius:12px;padding:12px 20px;font-variant-numeric:tabular-nums;white-space:nowrap}#ride span{display:flex;align-items:center;gap:8px;color:var(--sec)}#ride b{color:var(--ink)}
+body.riding #ride{display:flex}
+body.riding :is(#hud,#bar,#map,#sub,#keys,#tip,#cross,#voice,#narr),body:has(#intro) :is(#hud,#bar,#map,#sub,#keys,#tip,#cross,#voice,#narr){display:none!important}
+#keys{position:fixed;left:16px;bottom:16px;z-index:3;display:grid;grid-template-columns:auto auto;gap:4px 12px;align-items:center;color:var(--sec);font-size:14px;line-height:20px;border-radius:12px;padding:12px}
+#voice,#narr{position:fixed;right:16px;bottom:16px;z-index:3;display:flex;align-items:center;gap:8px;width:168px;height:36px;border-radius:10px;padding:0 8px 0 12px;font-size:14px;color:var(--sec);transition:background-color .15s var(--ease)}#voice{bottom:56px}
+#voice:hover,#narr:hover{background:var(--raised)}#voice kbd,#narr kbd{margin-left:auto}
+#count{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:4;padding:12px 20px;border-radius:12px;background:var(--red);color:#fff;font:500 40px/40px var(--sans);font-variant-numeric:tabular-nums;display:none;pointer-events:none}#count.on{display:flex;align-items:center;gap:12px}#count small{font-size:16px;line-height:20px}
+#cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.5);z-index:3;pointer-events:none}
+#tip{position:fixed;z-index:3;pointer-events:none;border-radius:8px;padding:4px 12px;font-size:14px;line-height:20px;display:none}
+
+/* cards */
+#m,#esc{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(18,10,10,.6)}
+#m{z-index:6}#esc{z-index:10}#m.on,#esc.on{display:flex}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px;max-width:600px;width:100%;max-height:92vh;overflow:auto;animation:rise .3s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.x{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:36px;height:36px;border-radius:8px;border:0;background:none;color:var(--sec);transition:background-color .15s var(--ease)}.x:hover{background:var(--raised)}
+.kk{color:var(--sec);font-size:14px;line-height:20px;margin-bottom:8px;padding-right:40px}
+.card h2{font-size:32px;line-height:36px;letter-spacing:-.01em;margin-bottom:16px;text-wrap:balance}
+.card h2:first-child{padding-right:40px}
+.card p+p{margin-top:12px}.card .say{font:400 20px/28px var(--serif);margin-bottom:20px}
+.big{font-size:64px;line-height:64px;letter-spacing:-.03em;margin-bottom:16px;font-variant-numeric:lining-nums tabular-nums}
+.card .src{font-size:14px;line-height:20px;color:var(--mute);margin-top:12px}.src a,.links a{color:var(--sec);text-underline-offset:3px}
+.card>.btn{margin:24px 8px 0 0}
+.lead{display:block;width:32px;height:32px;margin-bottom:16px;color:var(--sec)}
+.pts{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.pt,.vote button{border:1px solid var(--line);border-radius:10px;background:var(--raised);padding:12px;font-size:14px;line-height:20px;color:var(--sec);text-align:left;transition:background-color .15s var(--ease)}
+.pt{display:flex;flex-direction:column}
+.pt:hover,.vote button:hover{background:#362928}
+.pt b{display:block;font-size:16px;color:var(--ink);margin-bottom:4px}.pt .i{display:block;width:24px;height:24px;margin-bottom:12px}
+.chips div{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.chips div:first-child{border-top:0;padding-top:0}.chips div:last-child{padding-bottom:0}
+.chips .i{margin-top:3px;color:var(--mute)}
+.card .chips+p{margin-top:20px}.card .src+h2{margin-top:32px}
+.skills{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.skills div{padding:8px 12px;border-radius:8px;background:var(--raised);font-size:14px;line-height:20px}
+.vote{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vote button{display:flex;align-items:center;gap:8px;height:48px;font-size:16px;font-weight:500;color:var(--ink)}.vote button.on{border-color:var(--ink)}
+.fb{min-height:24px;margin-top:12px}.good{color:var(--ok)}.bad{color:var(--bad)}
+.links{padding-left:20px;margin:0 0 16px}.links li{margin:8px 0}
+#mc{display:block;width:100%;margin-bottom:16px;border-radius:50%/40%;background:#1a0a10;border:1px solid var(--line)}
+#pr{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;width:min(520px,94vw);border-radius:16px;padding:20px;display:none}#pr.on{display:block}
+#pr h3{font-size:18px;line-height:24px;font-weight:500}#pr p{margin:4px 0 12px;color:var(--sec);font-size:14px;line-height:20px}
+#gauge{position:relative;height:24px;border-radius:6px;background:var(--raised);overflow:hidden;margin-bottom:12px}
+#zone{position:absolute;z-index:1;top:0;bottom:0;background:rgba(92,199,146,.35);border:solid var(--ok);border-width:0 2px}
+#fill{position:absolute;top:0;bottom:0;left:0;width:0;background:var(--ink)}
+#hold{width:100%;user-select:none;-webkit-user-select:none;touch-action:none}
+#esc .card{max-width:400px;display:grid;gap:8px}#esc h2{margin:0}#escMode{color:var(--sec);margin-bottom:12px}#esc .btn{margin:0;justify-content:flex-start;padding:8px 16px}
+
+/* title screen: the park's 3D heart is the picture, the text sits on the calm side */
+#intro{position:fixed;inset:0;z-index:9;display:flex;align-items:center;padding:32px clamp(24px,7vw,112px);background:linear-gradient(90deg,var(--bg) 24%,rgba(23,16,16,.86) 42%,rgba(23,16,16,0) 66%)}
+#intro>div{max-width:520px;animation:rise .5s var(--ease)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--sec)}.brand .stack{width:32px;height:28px}
+#intro h1{font-size:72px;line-height:72px;letter-spacing:-.03em;margin:24px 0;text-wrap:balance}
+#intro .sub{font-size:20px;line-height:30px;color:var(--ink)}
+#intro .how{margin-top:12px;color:var(--sec)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:32px 0 24px}
+.modes .btn{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;padding:16px;text-align:left}.modes small{font-size:14px;line-height:20px;font-weight:400}.modes .alt small{color:var(--sec)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--sec);font-size:14px;line-height:20px}.ctl span{display:flex;gap:4px;align-items:center}
+@media (max-width:900px){#keys{display:none}#voice,#narr{bottom:auto;top:204px;width:44px;height:44px;padding:0;justify-content:center;font-size:0}#narr{top:256px}#voice kbd,#narr kbd{display:none}
+  #intro{align-items:flex-end;background:linear-gradient(0deg,var(--bg) 40%,rgba(23,16,16,.8) 62%,rgba(23,16,16,0))}#intro h1{font-size:44px;line-height:46px;margin:16px 0}}
+@media (max-width:700px){#bar .btn{white-space:nowrap;font-size:14px;padding:8px 16px}.pts{grid-template-columns:repeat(2,1fr)!important}.card{padding:24px 20px}.card h2{font-size:28px;line-height:32px}#map{width:112px;height:112px}#voice{top:136px}#narr{top:188px}#hud b{font-size:16px}#hud{max-width:calc(100vw - 160px)}#ride{gap:12px;padding:12px}.modes{margin:20px 0}.modes .btn{padding:12px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="3D view of the floor"></canvas>
+<div id="hud" aria-live="polite"><div id="fnum"></div><div><small id="fk">The problem today</small><b id="ft">2025 · The Waiting List</b></div></div>
+<canvas id="map" width="360" height="360" aria-label="Map of the body"></canvas>
+<div id="ride" aria-live="polite"><span><i data-ic="timer"></i><b id="rt">30</b>seconds</span><span>Cells <b><b id="rc">0</b> of 10</b></span><span>Germs hit <b id="rg">0</b></span></div><div id="flash"></div>
+<div id="keys"><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>Walk<span>Mouse</span>Look<span>Click</span>Use<span><kbd>Esc</kbd></span>Pause</div>
+<div id="bar"><button class="btn" id="act">Start</button></div>
+<div id="pr" role="group" aria-label="Bioprinter"><h3 id="prt"></h3><p id="prd"></p><div id="gauge"><div id="zone"></div><div id="fill"></div></div><button class="btn" id="hold">Hold to print</button><div class="fb" id="prfb"></div></div>
+<div id="tip"></div><div id="cross"></div>
+<div id="count" aria-live="assertive"></div>
+<div id="m" role="dialog" aria-modal="true"></div>
+<div id="sub" aria-live="polite"></div><button id="voice"></button><button id="narr"></button>
+<div id="intro"><div><div class="brand"><span id="mark" aria-hidden="true"></span>Future Expo 2050 · Health & Medicine</div><h1>Inside the Body 2050</h1>
+  <p class="sub">Today, people die waiting for an organ.<br>In 2050, we will print them.</p>
+  <p class="how">Explore a theme park inside the body and find 7 hidden pavilions</p>
+  <div class="modes"><button class="btn" id="enter">Interactive mode<small>Play each minigame to unlock the next room</small></button><button class="btn alt" id="spec">Spectator mode<small>Just walk in: each room unlocks the next</small></button></div>
+  <div class="ctl"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk</span><span>Mouse to look</span><span>Click to use</span></div></div></div>
+<div id="esc"><div class="card"><h2>Paused</h2><p id="escMode"></p><button class="btn" id="escBack"><i data-ic="play"></i>Resume</button><button class="btn alt" id="escClue"><i data-ic="compass"></i>Need a clue?</button><button class="btn alt" id="escSwap"></button><button class="btn alt" id="escSound"></button><button class="btn alt" id="escNarr"></button><button class="btn alt" id="escReset"><i data-ic="rotate-ccw"></i>Start again</button></div></div>
+<script>
+const $=s=>document.querySelector(s),M=$('#m');
+/* icons: lucide (ISC license); lungs and liver drawn to match. ic() for HTML, icDraw() for the canvas signs */
+const IC={'heart':'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5','droplet':'M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7','printer':'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1Z','microscope':'M6 18h8M3 22h18M14 22a7 7 0 1 0 0-14h-1M9 14h2M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2ZM12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3','compass':'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M0 0m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z','volume-2':'M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298zM16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728','volume-x':'M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298zM0 0m16.5 14.5 5-5M0 0m16.5 9.5 5 5','mic':'M12 19v3M19 10v2a7 7 0 0 1-14 0v-2M12 2h0a3 3 0 0 1 3 3v7a3 3 0 0 1 -3 3h-0a3 3 0 0 1 -3 -3v-7a3 3 0 0 1 3 -3Z','mic-off':'M12 19v3M15 9.34V5a3 3 0 0 0-5.68-1.33M16.95 16.95A7 7 0 0 1 5 12v-2M18.89 13.23A7 7 0 0 0 19 12v-2M0 0m2 2 20 20M9 9v3a3 3 0 0 0 5.12 2.12','gavel':'M0 0m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381M0 0m16 16 6-6M0 0m21.5 10.5-8-8M0 0m8 8 6-6M0 0m8.5 7.5 8 8','x':'M18 6 6 18M0 0m6 6 12 12','check':'M20 6 9 17l-5-5','lock':'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2ZM7 11V7a5 5 0 0 1 10 0v4','timer':'M10 2L14 2M12 14L15 11M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0','dna':'M0 0m10 16 1.5 1.5M0 0m14 8-1.5-1.5M15 2c-1.798 1.998-2.518 3.995-2.807 5.993M0 0m16.5 10.5 1 1M0 0m17 6-2.891-2.891M2 15c6.667-6 13.333 0 20-6M0 0m20 9 .891.891M3.109 14.109 4 15M0 0m6.5 12.5 1 1M0 0m7 18 2.891 2.891M9 22c1.798-1.998 2.518-3.995 2.807-5.993','bug':'M12 20v-9M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4zM14.12 3.88 16 2M21 21a4 4 0 0 0-3.81-4M21 5a4 4 0 0 1-3.55 3.97M22 13h-4M3 21a4 4 0 0 1 3.81-4M3 5a4 4 0 0 0 3.55 3.97M6 13H2M0 0m8 2 1.88 1.88M9 7.13V6a3 3 0 1 1 6 0v1.13','coins':'M13.744 17.736a6 6 0 1 1-7.48-7.48M15 6h1v4M0 0m6.134 14.768.866-.5 2 3.464M10 8a6 6 0 1 0 12 0a6 6 0 1 0 -12 0','flask-conical':'M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2M6.453 15h11.094M8.5 2h7','shield-check':'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zM0 0m9 12 2 2 4-4','drone':'M10 10 7 7M0 0m10 14-3 3M0 0m14 10 3-3M0 0m14 14 3 3M14.205 4.139a4 4 0 1 1 5.439 5.863M19.637 14a4 4 0 1 1-5.432 5.868M4.367 10a4 4 0 1 1 5.438-5.862M9.795 19.862a4 4 0 1 1-5.429-5.873M11 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1Z','stethoscope':'M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1M8 15a6 6 0 0 0 12 0v-3M18 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0','hourglass':'M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2','lightbulb':'M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4','wrench':'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z','test-tubes':'M9 2v17.5A2.5 2.5 0 0 1 6.5 22 2.5 2.5 0 0 1 4 19.5V2M20 2v17.5a2.5 2.5 0 0 1-2.5 2.5 2.5 2.5 0 0 1-2.5-2.5V2M3 2h7M14 2h7M9 16H4M20 16h-5','mouse':'M12 2h0a7 7 0 0 1 7 7v6a7 7 0 0 1 -7 7h-0a7 7 0 0 1 -7 -7v-6a7 7 0 0 1 7 -7ZM12 6v4','target':'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0','bean':'M10.165 6.598C9.954 7.478 9.64 8.36 9 9s-1.521.954-2.402 1.165A6 6 0 0 0 8 22c7.732 0 14-6.268 14-14a6 6 0 0 0-11.835-1.402M5.341 10.62a4 4 0 1 0 5.279-5.28','ear':'M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4','bandage':'M10 10.01h.01M10 14.01h.01M14 10.01h.01M14 14.01h.01M18 6v12M6 6v12M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2Z','users':'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0','ban':'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M4.929 4.929 19.07 19.071','hospital':'M12 7v4M14 21v-3a2 2 0 0 0-4 0v3M14 9h-4M18 11h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2M18 21V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16','eye':'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0','bone':'M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z','scale':'M12 3v18M0 0m19 8 3 8a5 5 0 0 1-6 0zV7M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1M0 0m5 8 3 8a5 5 0 0 1-6 0zV7M7 21h10','rotate-ccw':'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5','play':'M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z','repeat':'M0 0m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M0 0m7 22-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3','footprints':'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0M16 17h4M4 13h4','search':'M0 0m21 21-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0','sparkles':'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594zM20 2v4M22 4h-4M2 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0','lungs':'M12 3v8M12 9l-3 2M12 9l3 2M9 7C6 8 3 13 3 18c0 3 5 2.500 6 0ZM15 7c3 1 6 6 6 11 0 3-5 2.500-6 0Z','liver':'M3 10c2-5 14-5 18-2 0 4-6 5-9 8-4 4-10 2-9-6ZM13 6.500v5'};
+const ic=(n,c)=>`<svg class="i ${c||''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+function icDraw(g,n,x,y,size,col){g.save();g.translate(x-size/2,y-size/2);g.scale(size/24,size/24);g.strokeStyle=col;g.lineWidth=1.5;g.lineCap=g.lineJoin='round';g.stroke(new Path2D(IC[n]));g.restore()}
+/* the heart in 7 printed layers: one fills, bottom to top, for every finished pavilion */
+const LAYERS=[[17,6],[12,16],[7,26],[3,34],[1,38],[1,38],[4,14,22,14]];
+const stack=n=>`<svg class="stack" viewBox="0 0 40 36" role="img" aria-label="${n} of 7 pavilions finished">${LAYERS.map((l,i)=>[[l[0],l[1]],[l[2],l[3]]].filter(q=>q[1]).map(([x,w])=>`<rect x="${x}" y="${31-i*5}" width="${w}" height="4" rx="1.500" class="${i<n?'on':''}"/>`).join('')).join('')}</svg>`;
+document.querySelectorAll('[data-ic]').forEach(e=>e.outerHTML=ic(e.dataset.ic));$('#mark').innerHTML=stack(7);
+const SRC={odg:['HRSA, organdonor.gov: Organ donation statistics','https://www.organdonor.gov/learn/organ-donation-statistics'],
+ who:['Bulletin of the World Health Organization (2012): transplants meet about 10% of the need','https://scielosp.org/pdf/bwho/2012.v90n10/718-719/en'],
+ godt:['Global Observatory on Donation and Transplantation (WHO-ONT), 2023 report','https://www.mohanfoundation.org/pdf/GODT-2023-Report.pdf'],
+ nobel:['The Nobel Prize in Physiology or Medicine 2012 (press release)','https://www.nobelprize.org/prizes/medicine/2012/press-release/'],
+ ear:['Cornell Chronicle (2022): company implants 3D-bioprinted ear','https://news.cornell.edu/stories/2022/06/cornellian-founded-company-implants-3d-bioprinted-ear']};
+const FL=[
+ {n:'1',y:'2025',t:'The Waiting List',k:'The problem today',col:'#ff5a6e',act:'Choose who gets the heart'},
+ {n:'3',y:'2050',t:'The Bioprinter',k:'The 2050 solution',col:'#3ee6c8',act:'Print a heart'},
+ {n:'4',y:'2050',t:'The Organ Library',k:'The benefits',col:'#7dd87a',act:'Deliver an organ'},
+ {n:'5',y:'2050',t:'The Price Tag',k:'The risks',col:'#ff9a5a',act:'Who are you in 2050?'},
+ {n:'6',y:'2050',t:'New Jobs',k:'The people of 2050',col:'#c89aff',act:'Meet the workers'},
+ {n:'7',y:'2050',t:'The Conclusion',k:'Our view',col:'#ffc857',act:'See your journey'},
+ {n:'2',y:'2050',t:'The Bloodstream',k:'Your own cells',col:'#ff3b4e',act:'Ride the bloodstream'}];
+const ORDER=[0,6,1,2,3,4,5];
+const LINES={
+ hub:"Welcome to the Body Park, inside the body of 2050! Walk with W A S D or the arrow keys and move the mouse to look around. Aim the dot at something and click to use it. Pavilions are hidden around the park: finish one to unlock the next, then go and find it. Stuck? Press the compass button for a clue.",
+ f0:"Zone 1 · 2025. More than 100,000 people in the US are waiting for an organ, and around the world only about 1 in 10 people who need a transplant get one. One donor heart has arrived. Five patients need it. Click the patient who will get it.",
+ f6:"Zone 2 · Your bloodstream, 2050. To print an organ, doctors will need YOUR own cells. Climb into the Cell Diver and catch 10 glowing stem cells. Avoid the green germs.",
+ f1:"Zone 3 · The bioprinter. It will print a new organ from your own cells, so your body will not reject it. Choose an organ, hold the button layer by layer, and stop in the green. Then look in the microscope.",
+ f2:"Zone 4 · The organ library. In 2050, organs will be printed before anyone is in danger. Click the jar each patient needs, and the drone will deliver it. Watch out for emergencies.",
+ f3:"Zone 5 · The price tag. A printed heart will exist, but who will be able to pay for it? Click each person to try to buy one, check the risk alarms, then be the jury in the courtroom.",
+ f4:"Zone 6 · The people of 2050. Printed organs will create new jobs that do not exist today. Click each worker to meet them.",
+ f5:"The conclusion room. By 2050, printed organs will have ended waiting lists, but only if they are safe, tested and fair for everyone. Read the walls, then click the heart to see your journey."};
+
+/* ---------- sound ---------- */
+let AC=null;const Q=[];   // messages on screen, newest first
+/* M or the Sound button mutes everything; N or the Narrator button mutes only the narrator */
+let sound=true,narrator=true,cardVoice=null;
+function narrate(t,card){if(!sound||!narrator||!window.speechSynthesis)return;
+  if(!cardVoice)speechSynthesis.cancel();   // the newest message is read right away, but a room card is never cut off
+  const u=new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F·★]/gu,' '));u.lang='en-US';u.rate=.95;
+  if(card){cardVoice=u;u.onend=u.onerror=()=>{if(cardVoice===u)cardVoice=null}}speechSynthesis.speak(u)}
+function hush(){cardVoice=null;if(window.speechSynthesis)speechSynthesis.cancel()}
+const music=new Audio('bensound-hearty.mp3');music.loop=true;music.volume=.4;   // background song, looped
+function startMusic(){music.muted=!sound;music.play().catch(()=>{})}
+function setSound(on){sound=on;music.muted=!on;if(!on)hush();paintAudio()}
+$('#voice').onclick=$('#escSound').onclick=()=>setSound(!sound);
+function setNarrator(on){narrator=on;if(!on)hush();paintAudio()}
+function paintAudio(){const v=ic(sound?'volume-2':'volume-x')+(sound?'Sound on':'Sound off'),n=ic(narrator?'mic':'mic-off')+(narrator?'Narrator on':'Narrator off');$('#voice').innerHTML=v+'<kbd>M</kbd>';$('#narr').innerHTML=n+'<kbd>N</kbd>';$('#escSound').innerHTML=v;$('#escNarr').innerHTML=n}
+paintAudio();
+$('#narr').onclick=$('#escNarr').onclick=()=>setNarrator(!narrator);
+function msg(t){if(Q[0]===t)return;const i=Q.indexOf(t);if(i>0)Q.splice(i,1);Q.unshift(t);Q.length=Math.min(Q.length,3);   // newest on top, two older ones below
+  const s=$('#sub');s.innerHTML=Q.map(m=>`<p>${esc(m)}</p>`).join('')+'<small>Click anywhere to close</small>';s.classList.add('on');narrate(t)}
+$('#sub').onclick=()=>{Q.length=0;$('#sub').classList.remove('on')};
+const say=k=>msg(LINES[k]);
+function tone(f,d,v,type){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(v||.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const ding=()=>{tone(1318,.6,.08);setTimeout(()=>tone(1046,.9,.08),220)};
+
+/* ---------- modal ---------- */
+function openM(html){M.innerHTML=`<div class="card"><button class="x" aria-label="Close">${ic('x')}</button>${html}</div>`;M.className='on';document.exitPointerLock();M.querySelectorAll('.x,[data-close]').forEach(b=>b.onclick=closeM);M.querySelector('.x').focus()}
+function closeM(){M.className='';M.innerHTML='';lock()}
+M.addEventListener('click',e=>{if(e.target===M)closeM()});addEventListener('keydown',e=>{if(e.key==='Escape'&&M.className){closeM();e.preventDefault()}});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const src=k=>`<p class="src">Source: <a href="${SRC[k][1]}" target="_blank" rel="noopener">${SRC[k][0]}</a></p>`;
+
+/* ---------- 3D basics ---------- */
+const R=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.85;R.outputEncoding=THREE.sRGBEncoding;R.localClippingEnabled=true;
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.05,200);cam.rotation.order='YXZ';
+S.environment=new THREE.PMREMGenerator(R).fromScene(new THREE.RoomEnvironment(),.04).texture;
+const comp=new THREE.EffectComposer(R,new THREE.WebGLMultisampleRenderTarget(4,4,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat}));comp.setPixelRatio(R.getPixelRatio());comp.addPass(new THREE.RenderPass(S,cam));const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(1,1),.75,.5,.82);comp.addPass(bloom);
+function size(){R.setSize(innerWidth,innerHeight,false);comp.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?80:62;cam.updateProjectionMatrix()}
+const hot=(h,k)=>new THREE.Color(h).multiplyScalar(k||2.4);
+const std=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:typeof c==='number'?new THREE.Color(c).convertSRGBToLinear():c,roughness:.5,metalness:.15,envMapIntensity:.3},o||{}));
+const holo=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o||.6,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+function mesh(g,m,x,y,z,p){const o=new THREE.Mesh(g,m);o.position.set(x||0,y||0,z||0);p.add(o);return o}
+function ctex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;t.redraw=()=>{draw(c.getContext('2d'),w,h);t.needsUpdate=true};t.redraw();ctex.all.push(t);return t}
+ctex.all=[];document.fonts&&document.fonts.ready.then(()=>ctex.all.forEach(t=>t.redraw()));   // canvas text drawn before the web font loaded gets redrawn with it
+const tmat=t=>new THREE.MeshBasicMaterial({map:t,toneMapped:false,transparent:true});
+function fitFont(g,t,px,fam,max){g.font=`600 ${px}px ${fam}`;const m=g.measureText(t).width;if(m>max)g.font=`600 ${Math.floor(px*max/m)}px ${fam}`}
+function sprite(text,col,w,p,x,y,z){const c0=document.createElement('canvas').getContext('2d');c0.font='600 80px "Instrument Sans",sans-serif';const tw=Math.ceil(c0.measureText(text).width)+80;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:ctex(tw,128,(g,W,H)=>{g.clearRect(0,0,W,H);g.fillStyle='rgba(23,16,16,.88)';g.beginPath();g.roundRect(4,8,W-8,H-16,20);g.fill();
+    g.fillStyle=col;g.font='600 80px "Instrument Sans",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,W/2,H/2+4)}),toneMapped:false,depthWrite:false}));sp.scale.set(w*tw/512,w/4,1);sp.position.set(x,y,z);p.add(sp);return sp}
+/* ---------- model toolkit: smooth shapes made in code, no model files ---------- */
+const lin=c=>new THREE.Color(c).convertSRGBToLinear(),V3=(x,y,z)=>new THREE.Vector3(x,y,z),bell=(x,c,s)=>Math.exp(-(((x-c)/s)**2));
+// parts: [geometry, color, matrix]; one merged geometry, the colors become vertex colors
+function fuse(parts){const P=[],N=[],C=[],U=[],I=[],v=V3(),nm=new THREE.Matrix3(),w=new THREE.Color(1,1,1);
+  parts.forEach(([g,c,m])=>{const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,k=g.attributes.color,b=P.length/3,flip=m&&m.determinant()<0;c=c||w;if(m)nm.getNormalMatrix(m);
+    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(m)v.applyMatrix4(m);P.push(v.x,v.y,v.z);v.fromBufferAttribute(n,i);if(m)v.applyMatrix3(nm).normalize();N.push(v.x,v.y,v.z);U.push(u?u.getX(i):0,u?u.getY(i):0);
+      C.push(c.r*(k?k.getX(i):1),c.g*(k?k.getY(i):1),c.b*(k?k.getZ(i):1))}
+    const ix=g.index,q=ix?ix.count:p.count;for(let i=0;i<q;i+=3){const a=ix?ix.getX(i):i,d=ix?ix.getX(i+1):i+1,e=ix?ix.getX(i+2):i+2;flip?I.push(b+a,b+e,b+d):I.push(b+a,b+d,b+e)}});
+  const g=new THREE.BufferGeometry();[['position',P,3],['normal',N,3],['color',C,3],['uv',U,2]].forEach(([n,a,s])=>g.setAttribute(n,new THREE.Float32BufferAttribute(a,s)));g.setIndex(I);return g}
+const at=(x,y,z,rx,ry,rz,sx,sy,sz)=>new THREE.Matrix4().compose(V3(x||0,y||0,z||0),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0)),V3(sx||1,sy||sx||1,sz||sx||1));
+// merge the still meshes directly inside a group, one per material, so extra detail costs few draw calls
+function bake(p){const by=new Map();p.children.forEach(o=>{if(o.isMesh&&!o.children.length){const k=by.get(o.material)||[];k.push(o);by.set(o.material,k)}});
+  by.forEach((l,m)=>{if(l.length<2&&(!m.vertexColors||l[0].geometry.attributes.color))return;const g=fuse(l.map(o=>{o.updateMatrix();return [o.geometry,null,o.matrix]}));p.remove(...l);p.add(new THREE.Mesh(g,m))});return p}
+function grid(nu,nv,f,wrap,col){const P=[],C=[],I=[],R1=wrap?nu:nu+1;for(let j=0;j<=nv;j++)for(let i=0;i<R1;i++){const p=f(i/nu,j/nv);P.push(p.x,p.y,p.z);if(col){const c=col(i/nu,j/nv,p);C.push(c.r,c.g,c.b)}}
+  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*R1+i,b=j*R1+(i+1)%R1;I.push(a,a+R1,b,b,a+R1,b+R1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));if(col)g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();return g}
+const cr=(a,b,c,d,t)=>.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);
+// rings from top to bottom: [y, half width, half depth, x, z]
+function ringAt(R0,v){const n=R0.length-1,f=Math.min(v*n,n-1e-6),i=f|0,g=k=>R0[Math.max(0,Math.min(n,k))];return [0,1,2,3,4].map(q=>cr(g(i-1)[q]||0,g(i)[q]||0,g(i+1)[q]||0,g(i+2)[q]||0,f-i))}
+function loft(rings,seg,sub){seg=seg||20;const n=(rings.length-1)*(sub||3);
+  return grid(seg,n+2,(u,v)=>{const j=Math.round(v*(n+2)),r=ringAt(rings,Math.max(0,Math.min(n,j-1))/n),k=j===0||j===n+2?0:1,a=-u*Math.PI*2;return V3((r[3]||0)+Math.cos(a)*Math.max(0,r[1])*k,r[0],(r[4]||0)+Math.sin(a)*Math.max(0,r[2])*k)},true)}
+function tube(pts,r,n,rad){const c=new THREE.CatmullRomCurve3(pts.map(p=>V3(...p))),N=n||pts.length*5,F=c.computeFrenetFrames(N,false),rf=typeof r==='function'?r:Array.isArray(r)?t=>r[0]+(r[1]-r[0])*t:()=>r;
+  return grid(rad||10,N+2,(u,v)=>{const j=Math.round(v*(N+2)),i=Math.max(0,Math.min(N,j-1)),t=i/N,q=j===0||j===N+2?0:rf(t),a=-u*Math.PI*2;return c.getPoint(t).addScaledVector(F.normals[i],Math.cos(a)*q).addScaledVector(F.binormals[i],Math.sin(a)*q)},true)}
+const turn=(pts,seg)=>new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),seg||32);   // [radius, y] from bottom to top
+// a box with soft edges, so every edge catches the light
+function rbox(w,h,d,r){r=Math.min(r||.03,Math.min(w,h,d)*.3);const a=w/2-r,b=h/2-r,s=new THREE.Shape();s.moveTo(-a,-b);s.lineTo(a,-b);s.lineTo(a,b);s.lineTo(-a,b);s.closePath();
+  const g=new THREE.ExtrudeGeometry(s,{depth:d-2*r,bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:2,curveSegments:1});g.translate(0,0,r-d/2);return g}
+const ball=(r,a,b)=>new THREE.SphereGeometry(r,a||16,b||12),cyl=(a,b,h,s)=>new THREE.CylinderGeometry(a,b,h,s||20),ringG=(r,t,s)=>new THREE.TorusGeometry(r,t,8,s||32);
+const shadeM=new THREE.MeshBasicMaterial({map:ctex(128,128,(g,w)=>{const q=g.createRadialGradient(64,64,4,64,64,62);q.addColorStop(0,'rgba(0,0,0,.62)');q.addColorStop(.5,'rgba(0,0,0,.34)');q.addColorStop(1,'rgba(0,0,0,0)');g.clearRect(0,0,w,w);g.fillStyle=q;g.fillRect(0,0,w,w)}),transparent:true,depthWrite:false});
+function shade(p,x,z,w,d,y){const m=mesh(new THREE.PlaneGeometry(w,d||w),shadeM,x,y||.018,z,p);m.rotation.x=-Math.PI/2;return m}   // soft contact shadow
+
+/* organs: vertex-colored, shared by the park, the printer, the jars and the patients */
+const organMat=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.42,metalness:0,clearcoat:.55,clearcoatRoughness:.3,envMapIntensity:.45});
+const liveMat=organMat.clone();liveMat.emissive=lin('#5a0a14');liveMat.emissiveIntensity=.8;
+const mix=(a,b,t)=>a.clone().lerp(b,Math.max(0,Math.min(1,t)));
+function fit(g,h,cy){g.computeBoundingBox();const b=g.boundingBox,s=h/(b.max.y-b.min.y);g.translate(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2,-(b.min.z+b.max.z)/2);g.scale(s,s,s);g.translate(0,cy||0,0);return g}
+// a cut vessel: wall, rim and dark opening at its end
+function vessel(L,pts,r,c){const col=lin(c),e=V3(...pts[pts.length-1]),d=e.clone().sub(V3(...pts[pts.length-2])).normalize(),q=new THREE.Quaternion().setFromUnitVectors(V3(0,0,1),d),m=new THREE.Matrix4().compose(e,q,V3(1,1,1)),k=Array.isArray(r)?r[1]:r;
+  L.push([tube(pts,r,pts.length*6,16),col],[new THREE.TorusGeometry(k*.86,k*.2,8,20),mix(col,lin('#ffd9cc'),.35),m],[new THREE.CircleGeometry(k*.82,18),lin('#2a0508'),new THREE.Matrix4().compose(e.clone().addScaledVector(d,k*.06),q,V3(1,1,1))])}
+const heartGeo=(()=>{const L=[],tilt=.42,muscle=lin('#a32a30'),deep=lin('#6e1219'),fat=lin('#d8a566'),art=lin('#d8323a'),vein=lin('#4d5c9e');
+  const front=y=>.34-.3*(1-y)/2;   // the groove between the two ventricles, seen from the front
+  function hs(th,y,o){const s=Math.sqrt(Math.max(0,1-y*y)),k=1+.2*y,g1=bell(Math.atan2(Math.sin(th-front(y)),Math.cos(th-front(y))),0,.15),g2=bell(y,.5,.1),e=1-.05*g1*s-.05*g2+.009*Math.sin(th*7+y*13)+(o||0);
+    const x=Math.sin(th)*s*.74*k*e,z=Math.cos(th)*s*.62*k*e,yy=(y>0?.52*y:1.02*y)*(1+(o||0));return V3(x*Math.cos(tilt)-yy*Math.sin(tilt),x*Math.sin(tilt)+yy*Math.cos(tilt),z)}
+  L.push([grid(88,60,(u,v)=>hs(u*Math.PI*2,Math.cos(v*Math.PI)),true,(u,v)=>{const y=Math.cos(v*Math.PI),th=u*Math.PI*2,g=bell(Math.atan2(Math.sin(th-front(y)),Math.cos(th-front(y))),0,.1);
+    return mix(mix(muscle,deep,.35+.35*Math.sin(th*11+y*24+Math.sin(y*9)*2)),fat,.75*bell(y,.5,.085)+.55*g*(y>-.8?1:0))})]);
+  const cor=(p,r,c)=>L.push([tube(p.map(q=>hs(q[0],q[1],.022).toArray()),r,p.length*6,8),c]);
+  cor([[.33,.52],[.33,.3],[.24,.05],[.16,-.25],[.08,-.55],[.03,-.85]],[.036,.012],art);cor([[.28,.2],[.62,0],[.9,-.25],[1.05,-.5]],[.024,.007],art);cor([[.2,-.12],[.5,-.35],[.7,-.6]],[.02,.006],art);cor([[.24,.05],[-.05,-.15],[-.2,-.4]],[.018,.006],art);
+  cor([[.1,.54],[-.4,.5],[-.9,.46],[-1.5,.48],[-2.2,.5],[-3,.5]],[.036,.02],art);cor([[-.9,.46],[-.75,.1],[-.6,-.25],[-.45,-.55]],[.022,.006],art);cor([[-1.5,.48],[-1.35,.1],[-1.15,-.3]],[.02,.006],art);
+  cor([[.42,.42],[.42,.15],[.32,-.15],[.22,-.5],[.12,-.8]],[.026,.01],vein);cor([[.4,.5],[1,.52],[1.7,.5],[2.6,.5]],[.034,.026],vein);cor([[1.7,.5],[1.55,.1],[1.45,-.3],[1.3,-.6]],[.022,.007],vein);cor([[-3,.5],[-3.05,.1],[-3.1,-.4]],[.024,.01],vein);
+  // the two atria with their ruffled edges
+  [[-.5,.4,.08,.37,.4,.36],[.36,.56,-.16,.4,.3,.36]].forEach(([x,y,z,a,b,c],q)=>{const f=(u,v)=>{const th=u*Math.PI*2,p=v*Math.PI,s=Math.sin(p),n=1+.045*Math.sin(th*9+Math.cos(p)*8)*s;return V3(x+Math.sin(th)*s*a*n,y+Math.cos(p)*b*n,z+Math.cos(th)*s*c*n)};
+    L.push([grid(44,26,f,true,(u,v)=>mix(lin('#b5474a'),deep,.3+.3*Math.sin(u*Math.PI*18+Math.cos(v*Math.PI)*8)))])});
+  vessel(L,[[.02,.3,.1],[-.12,.72,.12],[-.08,1.08,.04],[.18,1.24,-.12],[.42,1.08,-.3],[.46,.72,-.42]],.165,'#c8353c');
+  [[-.06,1.12,.03,-.14,1.52],[.1,1.2,-.05,.1,1.6],[.26,1.2,-.16,.34,1.54]].forEach(([x,y,z,X,Y],k)=>vessel(L,[[x,y,z],[(x+X)/2,(y+Y)/2,z],[X,Y,z-.02]],k?.055:.07,'#c8353c'));
+  vessel(L,[[.16,.24,.34],[.2,.6,.36],[.3,.86,.2],[.62,.96,.02],[.82,.94,-.08]],[.165,.11],'#5566a8');vessel(L,[[.26,.78,.26],[.1,.86,-.02],[-.4,.86,-.2],[-.78,.84,-.24]],[.13,.1],'#5566a8');
+  vessel(L,[[-.5,.55,.02],[-.46,.95,.02],[-.44,1.36,0]],.125,'#44559a');vessel(L,[[-.5,.2,-.12],[-.46,-.2,-.3],[-.42,-.5,-.36]],.12,'#44559a');
+  [[.6,.62,.9,.66],[.6,.46,.9,.42],[-.5,.62,-.92,.6],[-.5,.46,-.92,.4]].forEach(([x,y,X,Y])=>vessel(L,[[x*.6,y,-.3],[x,y,-.34],[X,Y,-.36]],.062,'#c8504e'));
+  return fit(fuse(L),2.1,.07)})();
+const kidneyGeo=(()=>{const L=[],a=lin('#8e3527'),b=lin('#5c1c14');
+  L.push([grid(64,44,(u,v)=>{const th=u*Math.PI*2,p=v*Math.PI,s=Math.sin(p),y=Math.cos(p),x=Math.sin(th)*s,n=1+.012*Math.sin(th*5+y*9)*Math.cos(y*11);return V3((.6*x+(x<0?-x*.42*bell(y,0,.42):0)-.22*y*y+.1)*n,y*.95,Math.cos(th)*s*.4*n)},true,(u,v,p)=>mix(a,b,.4+.4*Math.sin(p.x*11+p.y*8)*Math.cos(p.y*13+p.z*9)))],
+    [new THREE.SphereGeometry(.26,20,14),lin('#d9b06a'),at(-.12,0,0,0,0,0,.8,1.2,.8)]);
+  vessel(L,[[-.05,.12,.04],[-.4,.2,.06],[-.8,.24,.04]],.075,'#cf3038');vessel(L,[[-.05,-.02,.1],[-.42,.02,.12],[-.84,.02,.1]],.09,'#44559a');vessel(L,[[-.08,-.14,0],[-.32,-.28,0],[-.42,-.6,0],[-.44,-1.05,0]],[.09,.05],'#d8b45c');
+  return fit(fuse(L),2,0)})();
+const liverGeo=(()=>{const L=[],a=lin('#7c2c1f'),b=lin('#4a140e');
+  L.push([grid(64,40,(u,v)=>{const th=u*Math.PI*2,p=v*Math.PI,s=Math.sin(p),y=Math.cos(p),x=Math.sin(th)*s,t=.62-.42*x-.07*bell(x,.22,.05);return V3(x*1.02,(y>0?y*t:y*t*.5)-.12*x*x+(y<0?-.28*Math.max(0,-x):0),Math.cos(th)*s*(.55-.16*x))},true,(u,v,p)=>mix(mix(a,b,.4+.3*Math.sin(p.x*9+p.y*7)*Math.cos(p.z*10)),lin('#d9a58a'),.7*bell(p.x,.22,.03)))],
+    [loft([[.12,.03,.03],[.06,.07,.07],[-.1,.11,.1],[-.22,.07,.07],[-.27,.02,.02]],16),lin('#5f7a32'),at(-.2,-.34,.34,.5)]);
+  vessel(L,[[.05,-.1,-.1],[.1,-.4,-.05],[.1,-.62,0]],.08,'#44559a');vessel(L,[[.14,-.1,.02],[.24,-.4,.05],[.26,-.58,.08]],.05,'#cf3038');return fit(fuse(L),1.3,0)})();
+// a sphere bent into a lung: narrow rounded top, wide base, flat inner side, notch for the heart on the left
+function lungGeo(q){const g=new THREE.SphereGeometry(1,72,52),p=g.attributes.position,C=[],a=lin('#d98088'),b=lin('#a84a58');for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const y0=y;
+    const w=.42+.58*Math.pow((1-y)/2,.55);x*=w;z*=w*.8;if(x*q<0)x*=.38;           // taper to the top, flatten the side that faces the heart
+    if(y<-.55)y=-.55-(y+.55)*.25-.18*(1-Math.min(1,x*x+z*z));                      // flat, slightly hollow base that sits on the diaphragm
+    if(q<0&&x>0&&z>0&&y<.1)x*=.55;                                                   // the cardiac notch on the left lung
+    const cut=Math.max(bell(y0,.12-.55*z,.055),q>0?bell(y0,.42-.05*z,.05)*(z>0?1:0):0),lob=Math.sin(x*17+y*9)*Math.sin(y*19+z*7)*Math.sin(z*17+x*5),n=1+.016*lob-.075*cut;
+    p.setXYZ(i,x*n,y*(1-.01*cut),z*n);const c=mix(mix(a,b,.35-.35*lob),lin('#5c1626'),cut*.9);C.push(c.r,c.g,c.b)}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.computeVertexNormals();return g}
+// windpipe with its rings of cartilage, splitting into the two lungs
+function airwayParts(top,fork,ends){const L=[],w=lin('#c98d8d'),c=lin('#efdcd2');L.push([tube([[0,top,0],[0,(top+fork)/2,0],[0,fork,0]],.27,8,18),w]);
+  for(let y=fork+.15;y<top;y+=.21)L.push([new THREE.TorusGeometry(.275,.055,8,24),c,at(0,y,0,Math.PI/2)]);
+  L.push([new THREE.TorusGeometry(.22,.06,8,20),c,at(0,top,0,Math.PI/2)],[new THREE.CircleGeometry(.21,20),lin('#2a0508'),at(0,top+.01,0,-Math.PI/2)]);
+  ends.forEach(q=>{L.push([tube(q,[.23,.09],18,14),w]);const k=new THREE.CatmullRomCurve3(q.map(p=>V3(...p)));for(let t=.12;t<.8;t+=.11)L.push([new THREE.TorusGeometry(.23-.14*t,.035,6,18),c,new THREE.Matrix4().compose(k.getPoint(t),new THREE.Quaternion().setFromUnitVectors(V3(0,0,1),k.getTangent(t)),V3(1,1,1))])});return L}
+const lungsGeo=(()=>{const L=[-1,1].map(q=>[lungGeo(q),null,at(q*1.25,3.3,0,0,0,0,1.7,2.6,1.5)]);return fit(fuse(L.concat(airwayParts(7.2,5.3,[-1,1].map(q=>[[0,5.4,0],[q*.4,4.9,0],[q*.95,4.3,0]])))),2,0)})();
+const eyeGeo=(()=>{const w=lin('#efe6e0'),L=[];
+  L.push([grid(72,56,(u,v)=>{const p=v*Math.PI,th=u*Math.PI*2,r=.8+.09*bell(p,0,.38),s=Math.sin(p);return V3(Math.cos(th)*s*r,Math.sin(th)*s*r,Math.cos(p)*r)},true,(u,v)=>{const p=v*Math.PI,th=u*Math.PI*2;if(p<.2)return lin('#050304');if(p<.5)return mix(lin('#2f7f9a'),lin('#8fd8e8'),.5+.5*Math.sin(th*24)*Math.sin(p*20));if(p<.56)return lin('#16323c');
+    return mix(w,lin('#c0303a'),.75*Math.max(0,p-1)*(Math.abs(Math.sin(th*4+Math.sin(p*9)*.7))<.13?1:.12))})]);
+  vessel(L,[[0,0,-.7],[.04,0,-1],[.02,-.04,-1.35]],[.19,.15],'#d9b48c');[0,1,2,3].forEach(k=>{const a=k*Math.PI/2;L.push([tube([[Math.cos(a)*.8,Math.sin(a)*.8,.12],[Math.cos(a)*.84,Math.sin(a)*.84,-.3],[Math.cos(a)*.4,Math.sin(a)*.4,-1]],t=>.06+.07*Math.sin(t*Math.PI),16,10),lin('#a8383c')])});
+  return fuse(L)})();
+// outer ear, facing +z: rim, inner fold, hollow, small front flap and lobe
+const earGeo=(()=>{const f=(r,a,back)=>{const s=Math.sin(a),c=Math.cos(a),x=.5*c*r*(1+.24*s)+(s<-.5?-.05*r:0),y=.77*s*r,top=Math.max(0,Math.min(1,(s+.62)*3)),rear=Math.max(0,Math.min(1,(c+.45)*2.5));
+    let z=.05+.17*bell(r,.88,.085)*top*Math.max(rear,Math.max(0,s))+.13*bell(r,.58,.1)*rear*Math.max(0,Math.min(1,(s+.75)*3))-.17*bell(r,0,.36)+.17*bell(x,-.36,.09)*bell(y,-.1,.13)+.12*bell(x,.05,.1)*bell(y,-.4,.08)+.08*bell(x,-.02,.22)*bell(y,-.64,.13)+.09*bell(y,.02+(x+.3)*.3,.05)*bell(x,-.24,.16);
+    z*=Math.sqrt(Math.max(0,1-r**14));return V3(x,y,back?Math.min(z,.12)*.4-.13*Math.sqrt(Math.max(0,1-r**8))-.02:z)};
+  const sh=(u,v,p)=>new THREE.Color().setScalar(1).lerp(lin('#c07a6a'),Math.max(0,Math.min(.75,.32-p.z*2.4)));
+  return fuse([[grid(72,34,(u,v)=>f(v,u*Math.PI*2),true,sh),null],[grid(72,12,(u,v)=>f(1-v,u*Math.PI*2,1),true),null]])})();
+// a skin sample cut like steps, so the three layers show
+const skinGeo=(()=>{const wave=(x,y)=>Math.sin(x*3)*.05+Math.sin(y*4)*.035,L=[],slab=(x0,x1,y0,y1,z0,z1,c,bump)=>{const f=(u,v)=>{const x=x0+(x1-x0)*Math.min(1,Math.max(0,(u*30-1)/28)),y=y0+(y1-y0)*Math.min(1,Math.max(0,(v*30-1)/28)),e=u<=0||v<=0||u>=1||v>=1;return V3(x,y,wave(x,y)+(e?z0:z1+bump(x,y)))};L.push([grid(30,30,(u,v)=>f(1-u,v)),lin(c)],[grid(30,30,(u,v)=>{const p=f(u,v);p.z=wave(p.x,p.y)+z0;return p}),lin(c)])};
+  slab(-.75,.75,-.85,.85,-.2,-.02,'#efc76a',(x,y)=>.035*Math.sin(x*19)*Math.sin(y*19));slab(-.75,.5,-.85,.6,-.03,.12,'#cf6f66',(x,y)=>.01*Math.sin(x*30+y*8));slab(-.75,.25,-.85,.35,.11,.18,'#e0a583',(x,y)=>-.012*Math.max(0,Math.sin(x*26)*Math.sin(y*26)));
+  for(let k=0;k<14;k++){const x=-.65+(k%4)*.25+(k*7%3)*.03,y=-.72+(k>>2)*.27,z=wave(x,y)+.17;L.push([tube([[x,y,z],[x+.02,y+.05,z+.1],[x+.07,y+.12,z+.17]],[.009,.003],6,5),lin('#2a1810')])}
+  [[-.6,'#cf3038'],[-.45,'#44559a']].forEach(([y,c])=>L.push([tube([[-.76,y+1.25,.14],[-.2,y+1.22,.17],[.2,y+1.28,.13],[.5,y+1.2,.15]],[.03,.016],16,8),lin(c)]));return fuse(L)})();
+const OGEO={Heart:[heartGeo,.36],Kidney:[kidneyGeo,.36],Lung:[lungsGeo,.42],Liver:[liverGeo,.36],Cornea:[eyeGeo,.34]};
+
+/* people: one body, dressed by options */
+// d = direction from the middle of the head
+const skull=d=>{const lo=Math.max(0,-d.y);return V3(d.x*.116*(1-.3*lo*lo),d.y*.155,d.z*(d.z>0?.128:.142)*(d.z<0?1-.35*lo*lo:1-.05*lo)-.004)};
+const headGeo=(()=>{const lips=lin('#c86a66'),blush=lin('#eeb0a0'),one=new THREE.Color(1,1,1);
+  return grid(72,52,(u,v)=>{const a=(u-.5)*Math.PI*2,th=a-.5*Math.sin(a),b=v*Math.PI,ph=b+.3*Math.sin(2*b),d=V3(Math.sin(th)*Math.sin(ph),Math.cos(ph),Math.cos(th)*Math.sin(ph)),p=skull(d);if(d.z<=0)return p;
+    const x=Math.abs(p.x),y=p.y,q=(x0,y0,sx,sy,h)=>h*bell(x,x0,sx)*bell(y,y0,sy);
+    p.z+=Math.min(1,d.z*2)*(q(0,.004,.011,.03,.015)+q(0,-.022,.014,.014,.024)+q(.015,-.028,.007,.008,.009)-q(.044,.018,.022,.014,.012)+q(.042,.043,.028,.01,.006)+q(.058,-.022,.024,.022,.006)+q(0,-.061,.021,.006,.007)+q(0,-.076,.017,.007,.008)-q(0,-.068,.026,.003,.006)-q(0,-.093,.02,.008,.004)+q(0,-.122,.024,.02,.01));return p},true,
+  (u,v,p)=>{const x=Math.abs(p.x);if(p.z<=.05)return one;return mix(mix(mix(one,blush,.28*bell(x,.058,.025)*bell(p.y,-.028,.025)),lips,.9*bell(x,0,.024)*(bell(p.y,-.061,.006)+bell(p.y,-.076,.007))),lin('#c09a90'),.4*bell(x,.044,.024)*bell(p.y,.02,.016))})})();
+const eyeM=std(0xffffff,{vertexColors:true,roughness:.15,metalness:0,envMapIntensity:.6}),darkM=std(0x15110f,{roughness:.6}),steelM=std(0xd8dde2,{metalness:.9,roughness:.25,envMapIntensity:1}),whiteM=std(0xf3f1ec,{roughness:.7,metalness:0});
+const eyesGeo=fuse([-1,1].flatMap(q=>{const m=(r)=>at(q*.044,.018,.103,Math.PI/2+.0,0,-q*.08);return [[ball(.018,18,14),lin('#f2ece6'),m()],[new THREE.SphereGeometry(.0184,18,6,0,Math.PI*2,0,.52),lin('#4a2a14'),m()],[new THREE.SphereGeometry(.0187,14,5,0,Math.PI*2,0,.26),lin('#050303'),m()],[ball(.0024,8,6),null,at(q*.044+.005,.0245,.121)]]}));
+const lidsGeo=fuse([-1,1].flatMap(q=>[[new THREE.SphereGeometry(.0202,18,8,0,Math.PI*2,0,1.16),null,at(q*.044,.018,.103,-.06)],[new THREE.SphereGeometry(.0196,18,6,0,Math.PI*2,2.3,.85),null,at(q*.044,.018,.103)]]));
+const lashGeo=fuse([-1,1].map(q=>[tube([[-.0168,.0235,.112],[-.009,.0285,.1195],[0,.0298,.1215],[.009,.0285,.1195],[.0168,.0235,.112]].map(p=>[p[0]+q*.044,p[1],p[2]]),.0013,12,5)]));
+const handGeo=(()=>{const L=[[loft([[.02,.024,.017],[-.01,.025,.016],[-.05,.036,.016],[-.085,.036,.013],[-.095,.03,.01]],14)]];   // left-right mirrored for the other hand; thumb toward +z
+  [-1.5,-.5,.5,1.5].forEach((k,i)=>{const l=[.062,.072,.076,.066][i];L.push([tube([[k*.0175,-.085,0],[k*.0185,-.085-l*.5,.006],[k*.018,-.085-l,.022]],[.0092,.0068],8,8)])});L.push([tube([[.028,-.03,.004],[.048,-.062,.016],[.046,-.095,.024]],[.0125,.0085],8,8)]);
+  const g=fuse(L);g.rotateY(-Math.PI/2);return g})();
+const shoeGeo=(()=>{const g=loft([[.17,.02,.02,0,.045],[.155,.045,.035,0,.045],[.08,.052,.042,0,.045],[0,.047,.055,0,.055],[-.06,.045,.07,0,.075],[-.1,.03,.055,0,.085],[-.115,.015,.03,0,.085]],18);g.rotateX(Math.PI/2);g.translate(0,.105,.02);const p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<.018)p.setY(i,.018);g.computeVertexNormals();return g})();
+const soleGeo=(()=>{const s=new THREE.Shape();s.absellipse(0,0,.057,.15,0,Math.PI*2);const g=new THREE.ExtrudeGeometry(s,{depth:.022,bevelEnabled:false,curveSegments:14});g.rotateX(Math.PI/2);g.translate(0,.024,.052);return g})();
+const TR=[[.645,.052,.054],[.612,.075,.066,0,-.004],[.58,.145,.088],[.545,.19,.1],[.44,.192,.118],[.3,.172,.116],[.14,.152,.104],[.02,.158,.108],[-.06,.166,.116],[-.12,.15,.108]];
+// how far forward the chest is at (x, y), so collars, buttons and ties lie on it
+function chest(x,y){for(let k=0;k<=60;k++){const r=ringAt(TR,k/60);if(r[0]<=y)return (r[4]||0)+r[2]*Math.sqrt(Math.max(.02,1-(x/r[1])**2))}return .1}
+const patch=(y0,y1,a,b,o)=>grid(8,14,(u,v)=>{const y=y0+(y1-y0)*v,x=a(1-v)+(b(1-v)-a(1-v))*u;return V3(x,y,chest(x,y)+(o||.004))});   // a,b get 1 at the top, 0 at the bottom
+// hair or scarf: grows from the back of the head to an edge line; w: 0 = toward the forehead, PI = toward the neck
+function shell(tip,edge,off,col){const ax=V3(0,tip,-1).normalize(),up=V3(0,1,0).addScaledVector(ax,-ax.y).normalize(),sd=V3().crossVectors(ax,up);
+  return grid(84,26,(u,v)=>{const w=u*Math.PI*2,a=edge(w)*Math.min(1,v*26/25),d=ax.clone().multiplyScalar(Math.cos(a)).addScaledVector(up,Math.cos(w)*Math.sin(a)).addScaledVector(sd,Math.sin(w)*Math.sin(a)),p=skull(d);return p.addScaledVector(d,v===1?-.004:off(d,w,v))},true,col)}
+const strands=(u,v)=>new THREE.Color().setScalar(.82+.2*Math.sin(u*Math.PI*62+Math.sin(v*7)*1.5)+.1*Math.sin(u*Math.PI*150));
+const HAIR={};
+function hairGeo(s){if(HAIR[s])return HAIR[s];const L=[],bald=s==='bald',lng=s==='long',e=(front,side,back)=>w=>{const c=Math.cos(w);return c>0?side+(front-side)*Math.pow(c,1.4):side+(back-side)*Math.pow(-c,1.2)};
+  L.push([shell(bald?-.15:.3,bald?e(.55,1.62,.8):e(s==='bun'?2.16:2.1+.0,lng?1.78:1.66,lng?1.1:.98),(d,w,v)=>(bald?.006:.013+.012*Math.max(0,d.y)+(lng||s==='bun'?0:.01*Math.max(0,d.z)*Math.max(0,d.y)*2))*(1-.55*v**6)+.0022*Math.sin(w*31+Math.sin(v*7)*1.5),strands)]);
+  if(lng)L.push([loft([[.06,.1,.05,0,-.07],[-.04,.128,.062,0,-.066],[-.13,.13,.055,0,-.078],[-.22,.115,.04,0,-.096],[-.29,.075,.02,0,-.1]],36,4)]);
+  if(s==='bun')L.push([ball(.052,22,16),new THREE.Color(.9,.9,.9),at(0,.075,-.17,0,0,0,1.1,1,.9)],[ringG(.04,.01,24),new THREE.Color(.5,.5,.5),at(0,.066,-.14)]);
+  return HAIR[s]=fuse(L)}
+const scarfGeo=shell(.05,w=>2.22+.1*Math.cos(w)+.02*Math.cos(2*w),(d,w,v)=>.017+.004*Math.sin(v*24+Math.cos(w)*3)*Math.max(0,1-v)+(d.y<0?.012*-d.y:0));
+const drapeGeo=(()=>{const g=loft([[.76,.082,.1,0,-.006],[.7,.09,.1],[.655,.1,.1],[.61,.135,.112],[.56,.178,.128],[.5,.17,.132],[.485,.15,.12]],40,4),p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),n=1+.035*Math.sin(y*85+Math.atan2(p.getX(i),p.getZ(i))*2);p.setX(i,p.getX(i)*n);p.setZ(i,p.getZ(i)*n)}g.computeVertexNormals();return g})();
+// hips at y 0, facing +z; wear: shirt (default), suit, scrubs, coat, robe, gown
+function upper(o){const skin=std(o.skin||0xc69a7a,{vertexColors:true,roughness:.55,metalness:0}),cl=std(o.shirt,{roughness:.85,metalness:0}),trim=std(new THREE.Color(o.shirt).multiplyScalar(.72).getHex(),{roughness:.85,metalness:0,side:THREE.DoubleSide}),w=o.wear||'shirt',bare=w==='scrubs'||w==='gown'||o.short,sit=o.sit;
+  const torso=new THREE.Group(),K=c=>()=>c,add=(g,m)=>mesh(g,m,0,0,0,torso);add(loft(TR,32,4),cl);add(loft([[.76,.05,.052,0,-.012],[.7,.048,.051,0,-.008],[.65,.047,.049],[.6,.04,.04]],18),skin);
+  const collar=(m,a)=>[-1,1].forEach(q=>add(tube([[0,.655,-.062],[q*.05,.66,-.035],[q*.066,.645,.012],[q*.045,.612,.058],[q*.012,.578,.086]],t=>.013+.005*Math.sin(t*Math.PI)*(a||1),16,8),m));
+  if(w==='shirt'||w==='coat'){const m=w==='coat'?whiteM:trim;collar(m);if(w==='shirt'){add(patch(.57,.0,K(-.014),K(.014)),trim);[.52,.43,.34,.25,.16,.07].forEach(y=>mesh(ball(.0065,8,6),whiteM,0,y,chest(0,y)+.005,torso));add(patch(.43,.34,K(.05),K(.12)),trim)}}
+  if(w==='suit'){add(patch(.6,.22,t=>-.05*t,t=>.05*t,.003),whiteM);const tie=std(0x9a1f2e,{roughness:.5,side:THREE.DoubleSide});add(patch(.565,.24,t=>-.012-.012*(1-t),t=>.012+.012*(1-t),.009),tie);mesh(ball(.016,10,8),tie,0,.568,.092,torso);
+    [-1,1].forEach(q=>add(patch(.605,.2,t=>q>0?.052*t+.004:-(.062+.055*Math.sin(t*Math.PI)**.6)*Math.min(1,t*3),t=>q>0?(.062+.055*Math.sin(t*Math.PI)**.6)*Math.min(1,t*3):-.052*t-.004,.011),trim));[.17,.09].forEach(y=>mesh(ball(.009,8,6),darkM,.012,y,chest(0,y)+.004,torso));collar(cl,2);add(patch(.44,.425,K(.09),K(.14),.006),whiteM)}
+  if(w==='scrubs'||w==='gown'){[-1,1].forEach(q=>add(tube([[q*.062,.64,.0],[q*.05,.605,.062],[0,.52,chest(0,.52)+.002]],.008,14,7),trim));add(patch(.6,.52,t=>-.045*t,t=>.045*t,.0035),std(o.skin,{side:THREE.DoubleSide,roughness:.55,metalness:0}));if(w==='scrubs'){add(patch(.42,.32,K(.05),K(.13)),trim)}}
+  if(w==='scrubs'){[-1,1].forEach(q=>add(tube([[q*.03,.665,-.066],[q*.075,.64,.0],[q*.08,.56,.095],[q*.05,.42,.125],[0,.34,.128]],.006,20,7),darkM));add(tube([[0,.34,.128],[.03,.26,.128],[.05,.2,.122]],.006,10,7),darkM);const d=mesh(cyl(.021,.021,.012,18),steelM,.055,.18,.12,torso);d.rotation.x=Math.PI/2}
+  if(w==='coat'){add(patch(.6,.3,t=>-.045*t,t=>.045*t,.003),std(0x3f6f94,{side:THREE.DoubleSide,roughness:.85}));[-1,1].forEach(q=>add(patch(.6,.28,t=>q>0?.045*t+.003:-.1*Math.sin(t*3)**.6-.003,t=>q>0?.1*Math.sin(t*3)**.6+.003:-.045*t-.003,.01),whiteM));add(loft([[.05,.162,.115],[0,.18,.13],[-.1,.198,.15],[-.28,.208,.163],[-.42,.216,.17],[-.43,.18,.13]],32),cl);add(tube([[0,.28,chest(0,.28)+.003],[0,.05,.119],[0,0,.134],[0,-.1,.154],[0,-.28,.167],[0,-.42,.173]],.003,16,5),darkM);
+    [-1,1].forEach(q=>mesh(rbox(.095,.1,.01),trim,q*.1,-.16,.139,torso).rotation.y=q*.55);mesh(rbox(.05,.065,.006),whiteM,-.09,.39,chest(-.09,.39)+.008,torso).rotation.y=-.4;mesh(rbox(.04,.018,.004),std(0x2f7fb8),-.09,.405,chest(-.09,.4)+.013,torso).rotation.y=-.4}
+  if(w==='robe'){add(patch(.6,.36,t=>-.03-.018*(1-t),t=>.03+.018*(1-t),.008),whiteM);collar(whiteM);add(loft([[.06,.165,.118],[-.3,.22,.17],[-.85,.28,.22],[-.86,.2,.16]],32),cl);[-1,1].forEach(q=>add(patch(.58,.02,t=>q*.075-.013,t=>q*.075+.013,.006),std(0x7a1f3a,{side:THREE.DoubleSide})))}
+  if(w==='shirt'&&!sit||w==='suit'){add(loft([[.035,.162,.112],[.03,.167,.117],[-.005,.17,.12],[-.012,.163,.112]],32,2),darkM);mesh(rbox(.04,.034,.01),steelM,0,.012,.122,torso)}
+  if(o.scarf){const sc=std(o.scarf,{roughness:.85,metalness:0,side:THREE.DoubleSide});add(drapeGeo,sc);o.scM=sc}
+  bake(torso);
+  const head=new THREE.Group();head.position.set(0,.8,0);torso.add(head);const hm=(g,m,x,y,z)=>mesh(g,m,x||0,.06+(y||0),z||0,head),hair=std(o.hair||0x1a1210,{vertexColors:true,roughness:.6,metalness:0,side:THREE.DoubleSide}),sad=o.sad!==0;
+  hm(headGeo,skin);hm(lidsGeo,skin);hm(eyesGeo,eyeM);hm(lashGeo,darkM);
+  if(!o.scarf)[-1,1].forEach(q=>{const e=hm(earGeo,skin,q*.115,-.002,-.008);e.scale.set(q*.052,.042,.075);e.rotation.y=q*1.2});
+  const brow=[-1,1].map(q=>[tube([[q*.02,.047+(sad?.008:0),.124],[q*.042,.054,.12],[q*.066,.046-(sad?.004:0),.1]],t=>.0022+.003*Math.sin(Math.min(1,t+.25)*Math.PI),12,6)]);hm(fuse(brow),hair);
+  const mz=.1235;hm(tube([[-.0245,-.068+(sad?-.005:.005),mz-.006],[-.012,-.0685,mz+.002],[0,-.069+(sad?.001:-.002),mz+.0035],[.012,-.0685,mz+.002],[.0245,-.068+(sad?-.005:.005),mz-.006]],.0019,16,5),std(0x5a201e));
+  if(o.scarf)hm(scarfGeo,o.scM);else hm(hairGeo(o.hs||(o.bald?'bald':'short')),hair);
+  if(o.beard)hm(shell(-.9,w=>Math.cos(w)>0?1.0:1.0+.95*Math.pow(-Math.cos(w),2),()=>.003,strands),hair);
+  if(o.glasses){[-1,1].forEach(q=>{hm(ringG(.024,.0022,24),steelM,q*.044,.016,.131);hm(tube([[q*.068,.02,.128],[q*.105,.02,.07],[q*.118,.012,-.01]],.002,8,5),steelM)});hm(tube([[-.02,.02,.133],[0,.024,.137],[.02,.02,.133]],.002,6,5),steelM)}
+  if(o.hat){const st=std(0xd8b56a,{roughness:.9,side:THREE.DoubleSide});hm(turn([[.235,.055],[.2,.064],[.128,.076],[.124,.1],[.115,.165],[.08,.182],[0,.185]],36),st);hm(cyl(.127,.128,.024,30),std(0x6a3020),0,.095,0)}
+  bake(head);
+  const sl=w==='robe'?1.35:1,arms=[-1,1].map(sd=>{const a=new THREE.Group();a.position.set(sd*.192,.528,0);torso.add(a);mesh(loft([[.04,.02,.025,-sd*.035],[.026,.042,.05,-sd*.022],[-.03,.054,.058,-sd*.004],[-.13,.05*sl,.053*sl],[bare?-.15:-.27,(bare?.053:.043)*sl,(bare?.055:.045)*sl]],18,4),cl,0,0,0,a);
+    if(bare)mesh(loft([[-.1,.042,.044],[-.2,.041,.043],[-.28,.036,.038]],16),skin,0,0,0,a);
+    const f=new THREE.Group();f.position.set(0,-.27,0);f.rotation.x=sit?-.75:-.18;const fm=bare?skin:cl;mesh(loft([[.035,.03,.032],[.01,.041*sl,.043*sl],[-.07,.04*sl,.042*sl],[-.19,(bare?.026:.033*sl),(bare?.024:.033*sl)],[-.215,.024,.023]],16),fm,0,0,0,f);if(!bare)mesh(loft([[-.178,.036*sl,.036*sl],[-.183,.038*sl,.038*sl],[-.21,.038*sl,.038*sl],[-.213,.03,.03]],16,1),w==='suit'||w==='robe'?whiteM:trim,0,0,0,f);
+    mesh(handGeo,skin,0,-.225,0,f).scale.set(-sd,1,1);f.updateMatrix();[...f.children].forEach(c=>{c.updateMatrix();c.applyMatrix4(f.matrix);a.add(c)});bake(a);a.rotation.x=sit?-.52:0;a.rotation.z=sd*(sit?.1:.08);return a});
+  return {torso,head,arms,skin}}
+const seatM=std(0x3f5a66,{roughness:.75}),legM=std(0xb4bcc2,{metalness:.85,roughness:.3,envMapIntensity:1});
+const chairParts=(()=>{const c=fuse([[rbox(.62,.1,.56,.045),null,at(0,.46,0)],[rbox(.6,.5,.09,.04),null,at(0,.86,-.29,-.1)]]),L=[];[-1,1].forEach(q=>{L.push([tube([[q*.33,.02,.26],[q*.33,.4,.25],[q*.33,.68,.22],[q*.33,.72,.12],[q*.33,.7,-.22],[q*.31,.5,-.27],[q*.33,.02,-.3]],.017,40,8)]);[.26,-.3].forEach(z=>L.push([cyl(.026,.026,.03,12),null,at(q*.33,.015,z)]))});L.push([cyl(.014,.014,.64,8),null,at(0,.39,.2,0,0,Math.PI/2)],[cyl(.014,.014,.64,8),null,at(0,.39,-.2,0,0,Math.PI/2)]);
+  return [c,fuse(L),fuse([-1,1].map(q=>[rbox(.06,.03,.34,.012),null,at(q*.33,.735,-.03)]))]})();
+function chair(p,x,z,ry){[seatM,legM,darkM].forEach((m,k)=>{const o=mesh(chairParts[k],m,x,0,z,p);o.rotation.y=ry||0})}
+// a seated visitor or juror made of light: one smooth outline
+const ghostGeo=loft([[1.03,.02,.03],[.99,.075,.09],[.9,.112,.13],[.8,.1,.12],[.73,.062,.075],[.68,.055,.06],[.62,.08,.07],[.57,.17,.1],[.48,.225,.115],[.3,.21,.125],[.1,.2,.15],[0,.18,.16]],28,3);
+// person facing +z; sit=1 puts them on a waiting-room chair
+function person(o){const g=new THREE.Group(),pants=std(o.pants||0x3a3f48,{roughness:.85,metalness:0}),sh=std(o.shoes||0x2a2220,{roughness:.4}),sit=o.sit;shade(g,0,sit?.05:.03,sit?1.1:.75,sit?1.2:.75);
+  if(sit)chair(g,0,0);
+  [-1,1].forEach(q=>{const x=q*(sit?.1:.09);
+    if(sit)mesh(tube([[x,.6,-.12],[x,.6,.06],[x*1.05,.595,.24],[x*1.08,.545,.345],[x*1.08,.42,.365],[x*1.08,.25,.35],[x*1.08,.1,.345]],t=>t<.45?.088-.03*t:.074-.022*(t-.45)/.55,34,18),pants,0,0,0,g);
+    else mesh(loft([[.95,.07,.09,-q*.01],[.88,.088,.104],[.74,.083,.092],[.52,.062,.066],[.46,.06,.066,0,.004],[.32,.06,.068,0,-.008],[.12,.052,.058],[.085,.056,.064,0,.004],[.08,.04,.04]],20),pants,x,0,0,g);
+    const s=mesh(shoeGeo,sh,x*(sit?1.08:1),0,sit?.345:0,g),b=mesh(soleGeo,darkM,s.position.x,0,s.position.z,g);s.rotation.y=b.rotation.y=q*.12;s.rotation.order=b.rotation.order='YXZ'});
+  mesh(loft([[.012,.166,.116],[-.01,.17,.121],[-.06,.178,.128],[-.13,.166,.123],[-.17,.1,.08]],30),pants,0,sit?.615:.95,sit?-.1:0,g);bake(g);const u=upper(o);u.torso.position.set(0,sit?.6:.95,sit?-.1:0);g.add(u.torso);g.scale.setScalar(o.s||1);return {g,torso:u.torso,head:u.head,arms:u.arms}}
+const flesh=ctex(512,512,(g,W,H)=>{const gr=g.createLinearGradient(0,0,W,0);gr.addColorStop(0,'#d88a92');gr.addColorStop(.5,'#f2b4b8');gr.addColorStop(1,'#d88a92');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  for(let i=0;i<90;i++){g.fillStyle=`rgba(150,40,60,${.08+Math.random()*.1})`;g.beginPath();g.ellipse(Math.random()*W,Math.random()*H,10+Math.random()*30,8+Math.random()*20,Math.random()*3,0,7);g.fill()}
+  g.strokeStyle='rgba(120,10,40,.55)';g.lineWidth=4;for(let i=0;i<12;i++){g.beginPath();let x=Math.random()*W,y=0;g.moveTo(x,y);while(y<H){x+=(Math.random()-.5)*50;y+=30;g.lineTo(x,y)}g.stroke()}});
+flesh.wrapS=flesh.wrapT=THREE.RepeatWrapping;
+const fleshMat=(c,rx,ry,side)=>{const t=flesh.clone();t.needsUpdate=true;t.repeat.set(rx,ry);return std(new THREE.Color(c),{map:t,roughness:.55,side:side||THREE.BackSide})};
+const metal=std(0x8a949c,{metalness:.85,roughness:.3,envMapIntensity:1});
+const DOOR=.46;   // doorway angle in a room wall, faces the tunnel at +z
+function roomShell(p,wall,floor,ring){mesh(new THREE.CircleGeometry(10,64),std(new THREE.Color(floor),{roughness:.3,metalness:.3}),0,0,0,p).rotation.x=-Math.PI/2;
+  const wm=fleshMat(new THREE.Color(wall).lerp(new THREE.Color(0xffffff),.2),6,1.4,THREE.DoubleSide);
+  mesh(new THREE.SphereGeometry(10.25,40,12,0,Math.PI*2,0,Math.PI/2),std(0x3a2a30,{metalness:.7,roughness:.4}),0,7,0,p).scale.y=.32;mesh(new THREE.TorusGeometry(10.25,.14,8,96),new THREE.MeshBasicMaterial({color:hot(ring,2.4)}),0,7,0,p).rotation.x=Math.PI/2;
+  mesh(new THREE.SphereGeometry(.45,16,12),new THREE.MeshBasicMaterial({color:hot(ring,3)}),0,10.6,0,p);
+  mesh(new THREE.CylinderGeometry(10,10,7,64,1,true,DOOR/2,Math.PI*2-DOOR),wm,0,3.5,0,p);mesh(new THREE.CylinderGeometry(10,10,2.6,8,1,true,-DOOR/2,DOOR),wm,0,5.7,0,p);
+  for(let k=1;k<12;k++){const a=k/12*Math.PI*2,rib=mesh(rbox(.25,7,.25,.06),metal,Math.sin(a)*9.85,3.5,Math.cos(a)*9.85,p);rib.rotation.y=a;
+    mesh(new THREE.CylinderGeometry(.1,.1,.1,8),new THREE.MeshBasicMaterial({color:hot(ring,2)}),Math.sin(a)*9.7,2.4,Math.cos(a)*9.7,p).rotation.x=Math.PI/2}mesh(new THREE.CircleGeometry(10,64),std(0x0b1014),0,7,0,p).rotation.x=Math.PI/2;
+  const r=mesh(new THREE.TorusGeometry(6,.06,8,96),new THREE.MeshBasicMaterial({color:hot(ring,2.2)}),0,6.9,0,p);r.rotation.x=Math.PI/2}
+const floors=[],clicks=[[],[],[],[],[],[],[]],anim=[];
+for(let i=0;i<7;i++){const g=new THREE.Group();g.visible=false;S.add(g);floors.push(g)}
+S.add(new THREE.HemisphereLight(0xffffff,0x202830,.3));
+
+/* ---------- shared helpers: people, name tags, tweens, toast ---------- */
+function tag(p,x,y,z,a,b,col,w){let A=a,B=b,C=col;w=w||1.6;const t=ctex(640,180,(g,W,H)=>{g.clearRect(0,0,W,H);g.fillStyle='rgba(23,16,16,.88)';g.beginPath();g.roundRect(6,6,W-12,H-12,20);g.fill();
+  g.textAlign='center';g.fillStyle='#fff';fitFont(g,A,60,'"Instrument Sans",sans-serif',W-50);g.fillText(A,W/2,80);g.fillStyle=C;fitFont(g,B,40,'"Instrument Sans",sans-serif',W-50);g.fillText(B,W/2,142)});
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,toneMapped:false,depthWrite:false,transparent:true}));sp.scale.set(w,w*180/640,1);sp.position.set(x,y,z);p.add(sp);sp.set=(a,b,c)=>{A=a;B=b;if(c)C=c;t.redraw()};return sp}
+const tws=[];function tween(o,to,d,delay,cb){tws.push({o,a:null,b:to.clone(),d,t:-(delay||0),cb})}
+anim.push((t,dt)=>{for(let i=tws.length-1;i>=0;i--){const w=tws[i];w.t+=dt;if(w.t<0)continue;if(!w.a)w.a=w.o.position.clone();const u=Math.min(1,w.t/w.d),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+  w.o.position.lerpVectors(w.a,w.b,e);w.o.position.y+=Math.sin(u*Math.PI)*.6;if(u>=1){tws.splice(i,1);w.cb&&w.cb()}}});
+const toast=msg;
+
+/* ---------- FLOOR 0 · 2025 waiting room ---------- */
+const f0=floors[0];roomShell(f0,0x3a4245,0x2a3033,0x9fb0b4);
+{const L=new THREE.PointLight(0xdfe9ea,.45,16);L.position.set(0,5.5,-2);f0.add(L);anim.push(()=>{L.intensity=Math.random()<.02?.08:.45})}   // flickering tube light
+const waitRow=new THREE.Group(),ghostM=holo(hot('#ff5a6e',.32),.45);f0.add(waitRow);
+for(let r=0;r<2;r++)for(let k=-3;k<=3;k++){const x=k*1.05,z=-3.2+r*1.3;chair(waitRow,x,z);
+  if((k*7+r*3)%3!==0)mesh(ghostGeo,ghostM,x,.5,z-.06,waitRow)}bake(waitRow);
+const waitTex=ctex(1024,560,(g,w,h)=>{g.fillStyle='#120608';g.fillRect(0,0,w,h);g.fillStyle='#ff5a6e';g.fillRect(0,0,w,10);g.font='600 34px "Instrument Sans",sans-serif';g.fillText('Transplant waiting list · USA',36,62);
+  g.font='600 120px "Instrument Sans",sans-serif';g.fillText('108,000+',36,182);g.fillStyle='#ffb3bd';g.font='600 30px "Instrument Sans",sans-serif';g.fillText('people waiting · one more every 7 minutes',36,230);
+  const o=['Kidney','Liver','Heart','Lung','Kidney','Kidney','Pancreas'],t0=Math.floor(performance.now()/700);g.font='600 30px monospace';
+  for(let i=0;i<7;i++){const n=t0+i,id=10000+((n*7919)%89999);g.fillStyle=i%2?'#c9a0a6':'#e7c4c9';g.fillText(`#${id}  ${o[n%7].padEnd(9)} waiting ${1+n%6} yr ${n%12} mo`,36,290+i*38)}});
+const board=mesh(new THREE.PlaneGeometry(6.2,3.4),tmat(waitTex),0,3.6,-6.5,f0);board.userData={tip:'108,000+ waiting',fn:()=>openM(`<p class="kk">Evidence · the problem today</p><h2>The waiting list</h2><div class="big">108,000+</div><p>people in the United States are waiting for an organ. Another person is added every 7 minutes.</p>${src('odg')}`)};clicks[0].push(board);
+anim.push(t=>{if(cur===0&&Math.floor(t*10)%7===0)waitTex.redraw()});
+const globe=mesh(new THREE.SphereGeometry(.9,28,18),new THREE.MeshBasicMaterial({color:hot('#ff5a6e',1.4),wireframe:true}),-4.2,2.4,-4,f0);mesh(ball(.86,40,28),std(0x3a0d14,{emissive:0x22060a,roughness:.35}),-4.2,2.4,-4,f0);{const gs=new THREE.Group();gs.position.set(-4.2,0,-4);f0.add(gs);mesh(turn([[0,0],[.55,0],[.55,.06],[.42,.1],[.1,.16],[.07,.5],[.1,.95],[.07,1.3],[0,1.34]]),metal,0,0,0,gs);mesh(new THREE.TorusGeometry(1.06,.035,10,60,Math.PI*1.25),metal,0,2.4,0,gs).rotation.z=-Math.PI*.85;shade(gs,0,0,1.8)}
+sprite('1 in 10','#ffffff',2.2,f0,-4.2,3.8,-4);
+globe.userData={tip:'Only 1 in 10 get one',fn:()=>openM(`<p class="kk">Evidence · the whole world</p><h2>Not enough organs</h2><div class="big">1 in 10</div><p>Around the world, transplants meet only about 10% of the need. Nine out of ten people who need a new organ never get one.</p>${src('who')}${src('godt')}`)};clicks[0].push(globe);anim.push(t=>globe.rotation.y=t*.3);
+const cooler=new THREE.Group();cooler.position.set(3.6,0,4.6);f0.add(cooler);{const w=std(0xeef0f0,{roughness:.45}),r=std(0xc4242c,{roughness:.4});mesh(turn([[0,0],[.78,0],[.78,.06],[.7,.1],[.6,.16],[.56,.5],[.66,.62],[.72,.68],[.72,.72],[0,.72]],40),std(0x4a5256,{metalness:.5}),0,0,0,cooler);
+  mesh(rbox(1.2,.56,.8,.07),w,0,1,0,cooler);mesh(rbox(1.24,.05,.84,.02),darkM,0,1.29,0,cooler);mesh(rbox(1.26,.16,.86,.06),r,0,1.39,0,cooler);mesh(rbox(.5,.03,.34,.012),std(0x9fd8ee,{emissive:0x1c5a70}),0,1.475,0,cooler);
+  mesh(tube([[-.63,1.2,0],[-.72,1.42,0],[-.66,1.66,0],[0,1.72,0],[.66,1.66,0],[.72,1.42,0],[.63,1.2,0]],.026,40,10),darkM,0,0,0,cooler);[-1,1].forEach(q=>{mesh(cyl(.06,.06,.05,18),steelM,q*.63,1.2,0,cooler).rotation.z=Math.PI/2;
+    [.41,-.41].forEach(z=>{mesh(rbox(.13,.17,.04,.012),steelM,q*.36,1.3,z,cooler);mesh(rbox(.17,.17,.02,.006),r,0,.98,z,cooler).rotation.z=Math.PI/4;[-1,1].forEach(k=>mesh(cyl(.085,.085,.02,24),r,k*.06,1.04,z,cooler).rotation.x=Math.PI/2)})});   // a heart label
+  bake(cooler);shade(cooler,0,0,2.3)}
+const coolHeart=mesh(heartGeo,liveMat,0,2.15,0,cooler);coolHeart.scale.setScalar(.35);anim.push(t=>{coolHeart.rotation.y=t;const b=1+.12*Math.max(0,Math.sin(t*7));coolHeart.scale.setScalar(.35*b)});
+sprite('Donor heart','#ff5a6e',2,cooler,0,2.8,0);cooler.traverse(o=>{if(o.isMesh){o.userData={tip:'The only donor heart. Click a patient to give it.',fn:()=>chooseList()};clicks[0].push(o)}});
+const PEOPLE=[
+ {n:'Lina, 9',d:'born with a weak heart',s:.62,hs:'long',short:1,shirt:0xd98fa8,hair:0x2b1a12,skin:0xe0b896,teddy:1},
+ {n:'Karim, 45',d:'father of three',shirt:0x4f6d8a,hair:0x1a1a1a,skin:0xb98a66,beard:1,photo:1},
+ {n:'Fatma, 71',d:'waiting for 4 years',s:.93,shirt:0x7a5c7a,hair:0xd8d8d8,hs:'bun',glasses:1,skin:0xc69a7a,cane:1,bend:.15},
+ {n:'Sami, 23',d:'heart damaged by a virus',shirt:0x5a7a50,hair:0x3a2414,short:1,skin:0xa87a5a,iv:1},
+ {n:'Nour, 38',d:'a nurse',wear:'scrubs',shirt:0x6fa8c8,pants:0x6fa8c8,scarf:0x6a4a7a,skin:0xd6a882}];
+const PE=PEOPLE.map((o,k)=>{const x=-3.2+k*1.6,z=3.1-Math.abs(x)*.25,sc=o.s||1,P=person(Object.assign({sit:1},o));P.g.position.set(x,0,z);P.g.rotation.y=Math.atan2(-x,6.8-z);f0.add(P.g);
+  P.tb=.12+(o.bend||0);P.base=.22;P.torso.rotation.x=P.tb;P.head.rotation.x=P.base;
+  if(o.teddy){const b=std(0x8a5a35,{roughness:.95}),c=std(0xd8b48a,{roughness:.95}),T0=new THREE.Group();T0.position.set(0,.68,.3);P.g.add(T0);mesh(ball(.13,22,16),b,0,.1,0,T0).scale.set(1,1.1,.9);mesh(ball(.09,18,12),c,0,.1,.055,T0).scale.set(1,1.1,.8);mesh(ball(.1,22,16),b,0,.3,.02,T0);mesh(ball(.045,14,10),c,0,.275,.1,T0);mesh(ball(.014,10,8),darkM,0,.292,.142,T0);
+    [-1,1].forEach(q=>{mesh(ball(.038,14,10),b,q*.075,.385,.01,T0);mesh(ball(.024,12,8),c,q*.075,.385,.034,T0);mesh(ball(.011,10,8),darkM,q*.036,.32,.108,T0);mesh(ball(.05,14,10),b,q*.13,.16,.05,T0).scale.set(1,1.5,1);mesh(ball(.058,14,10),b,q*.09,0,.1,T0).scale.set(1,1,1.5);mesh(ball(.036,12,8),c,q*.09,0,.17,T0).scale.z=.5;mesh(ball(.03,10,8),std(0xc4242c),q*.035,.205,.09,T0).scale.set(1.3,.8,.5)});bake(T0)}
+  if(o.photo){const ph=mesh(new THREE.PlaneGeometry(.22,.16),new THREE.MeshBasicMaterial({map:ctex(64,48,g=>{g.fillStyle='#e8e2d0';g.fillRect(0,0,64,48);g.fillStyle='#6a8aa8';g.fillRect(4,4,56,40);g.fillStyle='#f2c79a';[14,30,46].forEach(px=>{g.beginPath();g.arc(px,24,6,0,7);g.fill()})}),toneMapped:false,side:THREE.DoubleSide}),0,.78,.42,P.g);ph.rotation.x=-1;mesh(rbox(.25,.19,.012,.005),std(0x5a3a22),0,.77,.415,P.g).rotation.x=-1}
+  if(o.cane){const c=std(0x5a3a22,{roughness:.4});mesh(tube([[.4,.03,.5],[.4,.5,.46],[.4,.86,.43],[.4,.94,.4],[.4,.95,.34],[.4,.9,.3]],[.015,.019],30,10),c,0,0,0,P.g);mesh(cyl(.021,.024,.05,14),darkM,.4,.03,.5,P.g)}
+  if(o.iv){const I0=new THREE.Group();I0.position.set(.62,0,-.05);P.g.add(I0);mesh(cyl(.013,.013,1.9,12),steelM,0,1,0,I0);mesh(cyl(.02,.02,.9,12),steelM,0,.55,0,I0);mesh(cyl(.028,.028,.05,14),darkM,0,1,0,I0);
+    for(let q=0;q<5;q++){const a=q/5*Math.PI*2,x=Math.sin(a)*.24,z=Math.cos(a)*.24;mesh(tube([[0,.12,0],[x*.6,.1,z*.6],[x,.075,z]],.012,8,8),steelM,0,0,0,I0);mesh(cyl(.03,.03,.022,14),darkM,x,.03,z,I0).rotation.set(Math.PI/2,0,a)}
+    mesh(tube([[-.13,1.9,0],[-.12,1.95,0],[0,1.95,0],[.12,1.95,0],[.13,1.9,0]],.008,16,8),steelM,0,0,0,I0);const bag=new THREE.MeshPhysicalMaterial({color:0xe8f6ff,transparent:true,opacity:.6,roughness:.1,clearcoat:1});mesh(rbox(.15,.24,.05,.02),bag,-.13,1.74,0,I0);mesh(rbox(.12,.12,.036,.012),std(0xf0c860,{roughness:.2}),-.13,1.69,0,I0);mesh(rbox(.09,.05,.004,.001),whiteM,-.13,1.8,.027,I0);mesh(cyl(.014,.014,.07,12),bag,-.13,1.56,0,I0);
+    mesh(tube([[-.13,1.53,0],[-.14,1.2,.04],[-.2,.92,.2],[-.3,.86,.34],[-.36,.89,.33]],.0055,40,6),std(0xe8c8b0,{roughness:.2}),0,0,0,I0);bake(I0)}
+  const sp=new THREE.SpotLight(0xbfd4ff,1.6,7,.42,.7,1);sp.position.set(x,5.6,z+.6);sp.target=P.g;f0.add(sp);P.spot=sp;
+  P.tag=tag(f0,x,1.55*sc+.5,z,o.n,o.d,'#ff8a98',1.5);
+  P.g.traverse(m=>{if(m.isMesh){m.userData={tip:'Give the heart to '+o.n.split(',')[0],fn:()=>giveHeart(k)};clicks[0].push(m)}});return P});
+const fh=mesh(heartGeo,liveMat,0,-9,0,f0);fh.scale.setScalar(.3);fh.visible=false;
+let chosen=-1,beepT=0;
+function giveHeart(k){if(chosen>=0)return result0();chosen=k;closeM();tip.style.display='none';coolHeart.visible=false;fh.visible=true;fh.position.set(3.6,2.1,4.6);
+  const to=PE[k].g.position.clone();to.y=.95*(PEOPLE[k].s||1);tween(fh,to,1.6,0,()=>{fh.visible=false;tone(523,.4,.05)});
+  tone(196,1.8,.06,'triangle');setTimeout(()=>tone(165,2.2,.06,'triangle'),900);setTimeout(()=>tone(988,2.6,.018),2200);   // a monitor flatline under a falling chord
+  $('#act').innerHTML=actText(0);setTimeout(result0,3800)}
+function result0(){const p=PEOPLE[chosen],o=PEOPLE.filter((_,j)=>j!==chosen).map(q=>q.n.split(',')[0]);
+  openM(`<p class="kk">2025 · one donor heart</p><h2>${p.n.split(',')[0]} gets the heart</h2><div class="big">4 keep waiting</div><p>${o.slice(0,3).join(', ')} and ${o[3]} go back on the list.</p><p>In 2025, there are simply not enough organs. Around the world, only about 1 in 10 people who need a transplant get one.</p>${src('who')}<button class="btn" id="up">Continue exploring</button>`);
+  done(0);$('#up').onclick=()=>{closeM();goFloor(1)}}
+function chooseList(){if(chosen>=0)return result0();openM(`<p class="kk">2025 · one donor heart</p><h2>One heart, five patients: who gets it?</h2><div class="pts">${PEOPLE.map((p,k)=>`<button class="pt" data-k="${k}"><b>${p.n}</b>${p.d}</button>`).join('')}</div><p class="src">Or click a patient in the room.</p>`);M.querySelectorAll('.pt').forEach(b=>b.onclick=()=>giveHeart(+b.dataset.k))}
+anim.push((t,dt)=>{if(cur!==0)return;const e=Math.min(1,dt*1.5);R.toneMappingExposure+=((chosen>=0?.38:.85)-R.toneMappingExposure)*e*.6;PE.forEach((p,k)=>{const ch=chosen===k,gone=chosen>=0&&!ch;
+  p.spot.intensity+=((ch?7:gone?.05:1.6)-p.spot.intensity)*e;if(ch)p.spot.color.setHex(0xffd59a);
+  p.head.rotation.x+=((ch?-.1:gone?.75:p.base+Math.sin(t*.7+k)*.05)-p.head.rotation.x)*e;p.torso.rotation.x+=((ch?0:gone?.38:p.tb)-p.torso.rotation.x)*e;
+  p.tag.material.opacity+=((gone?.3:1)-p.tag.material.opacity)*e});
+  if(chosen<0){beepT-=dt;if(beepT<=0){beepT=1.3;tone(988,.08,.02)}}});
+
+/* ---------- FLOOR 1 · 2050 bioprinter ---------- */
+const f1=floors[1];roomShell(f1,0x0d2a30,0x102026,'#3ee6c8');
+{const L=new THREE.PointLight(new THREE.Color('#3ee6c8'),1.4,14);L.position.set(0,5,2);f1.add(L)}
+const labM=std(0xb2bdc1,{metalness:.55,roughness:.28,envMapIntensity:.8}),labD=std(0x2a3238,{metalness:.6,roughness:.4}),tealM=new THREE.MeshBasicMaterial({color:hot('#3ee6c8',2.2)});
+{const B0=new THREE.Group();f1.add(B0);mesh(turn([[0,0],[2,0],[2,.08],[1.92,.12],[1.86,.2],[1.86,.42],[1.76,.5],[1.72,.6],[1.5,.62],[1.45,.56],[0,.56]],64),labM,0,0,0,B0);mesh(turn([[1.44,4],[1.72,4],[1.74,4.06],[1.74,4.24],[1.6,4.34],[1.2,4.42],[.5,4.5],[0,4.5]],64),labM,0,0,0,B0);
+  for(let k=0;k<16;k++){const a=k/16*Math.PI*2,s=Math.sin(a),c=Math.cos(a);mesh(cyl(.035,.035,.03,6),steelM,s*1.96,.1,c*1.96,B0);if(k%2)mesh(rbox(.34,.13,.03,.012),labD,s*1.86,.31,c*1.86,B0).rotation.y=a;else{const e=mesh(rbox(.18,.03,.03,.01),tealM,s*1.87,.31,c*1.87,B0);e.rotation.y=a}}
+  for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;mesh(cyl(.05,.05,3.45,16),labM,Math.sin(a)*1.6,2.3,Math.cos(a)*1.6,B0);[.75,3.9].forEach(y=>mesh(cyl(.085,.085,.14,16),labD,Math.sin(a)*1.6,y,Math.cos(a)*1.6,B0))}
+  mesh(ringG(.95,.02,60),labD,0,.63,0,B0).rotation.x=Math.PI/2;mesh(cyl(1.05,1.12,.06,48),labD,0,.6,0,B0);[[-.5,0],[.5,0]].forEach(([x])=>mesh(tube([[x,4.45,0],[x*1.6,4.9,-.3],[x*2.4,5.4,-1],[x*3,6.8,-1.6]],.07,24,10),labD,0,0,0,B0));bake(B0);shade(f1,0,0,5.6)}
+const glass=mesh(new THREE.CylinderGeometry(1.5,1.5,3.4,48,1,true),new THREE.MeshPhysicalMaterial({color:0xaef5ff,transparent:true,opacity:.14,roughness:0,metalness:0,side:THREE.DoubleSide,depthWrite:false}),0,2.3,0,f1);
+[0,1].forEach(k=>{const r=mesh(new THREE.TorusGeometry(1.55,.03,6,64),new THREE.MeshBasicMaterial({color:hot('#3ee6c8',2.6)}),0,.62+k*3.4,0,f1);r.rotation.x=Math.PI/2});
+const clipP=new THREE.Plane(new THREE.Vector3(0,-1,0),.6);
+const printMat=new THREE.MeshPhysicalMaterial({color:0xe8f4f4,roughness:.4,metalness:0,clearcoat:.5,clearcoatRoughness:.3,envMapIntensity:.45,clippingPlanes:[clipP],emissive:0x000000,side:THREE.DoubleSide});
+function organModel(k,mat){const g=new THREE.Group();g.add(new THREE.Mesh({heart:heartGeo,kidney:kidneyGeo,ear:earGeo,skin:skinGeo}[k],mat));g.scale.setScalar(k==='ear'?1.3:k==='skin'?1:1.1);return g}
+const ghostMat=new THREE.MeshBasicMaterial({color:hot('#3ee6c8',.9),wireframe:true,transparent:true,opacity:.07,depthWrite:false});
+const tank=new THREE.Group();tank.position.set(0,2.3,0);f1.add(tank);let pModel=null,gModel=null;
+function setOrgan(k){if(pModel)tank.remove(pModel,gModel);pModel=organModel(k,printMat);gModel=organModel(k,ghostMat);tank.add(pModel,gModel)}
+setOrgan('heart');
+const nozzle=new THREE.Group();f1.add(nozzle);mesh(turn([[.012,-.2],[.03,-.17],[.035,-.08],[.09,.02],[.1,.06],[.1,.3],[.07,.34],[.07,.42],[0,.42]],24),steelM,0,0,0,nozzle);mesh(cyl(.105,.105,.05,24),tealM,0,.18,0,nozzle);mesh(cyl(.025,.025,3,12),labM,0,1.8,0,nozzle);bake(nozzle);
+const beam=mesh(new THREE.CylinderGeometry(.015,.015,1,6),new THREE.MeshBasicMaterial({color:hot('#3ee6c8',4)}),0,-.6,0,nozzle);
+// robot arms that lean over the glass, joint by joint
+const armG=(()=>{const g=new THREE.Group(),J=(x,y,r)=>{mesh(cyl(r,r,r*2.1,24),labD,x,y,0,g).rotation.x=Math.PI/2;mesh(cyl(r*.6,r*.6,r*2.3,20),steelM,x,y,0,g).rotation.x=Math.PI/2},S=(a,b,r0,r1)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]),m=mesh(loft([[d/2,r1,r1*.9],[d/2-.08,r1*1.15,r1],[0,(r0+r1)/2*.85,(r0+r1)/2*.8],[-d/2+.08,r0*1.15,r0],[-d/2,r0,r0*.9]],20),labM,(a[0]+b[0])/2,(a[1]+b[1])/2,0,g);m.rotation.z=Math.atan2(-(b[0]-a[0]),b[1]-a[1])};
+  mesh(turn([[0,0],[.5,0],[.5,.07],[.42,.12],[.38,.36],[.3,.44],[.24,.5],[0,.5]],36),labM,0,0,0,g);for(let k=0;k<8;k++)mesh(cyl(.03,.03,.03,6),steelM,Math.sin(k*.785)*.45,.08,Math.cos(k*.785)*.45,g);mesh(ringG(.37,.018,36),tealM,0,.38,0,g).rotation.x=Math.PI/2;
+  J(0,.68,.2);S([0,.68],[.3,1.75],.15,.11);J(.3,1.75,.15);S([.3,1.75],[-.62,2.45],.11,.075);J(-.62,2.45,.1);S([-.62,2.45],[-.95,2.2],.06,.05);
+  mesh(tube([[.1,.8,.16],[.36,1.2,.2],[.42,1.7,.2],[.1,2.1,.16],[-.5,2.5,.1]],.022,40,8),darkM,0,0,0,g);const n=new THREE.Group();mesh(turn([[0,-.2],[.012,-.2],[.02,-.1],[.05,-.04],[.055,.12],[0,.12]],18),steelM,-1.02,2.14,0,g).rotation.z=-.95;return bake(g)})();
+for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,arm=armG.clone();arm.position.set(Math.cos(a)*3.1,0,Math.sin(a)*3.1);arm.rotation.y=-a;f1.add(arm);shade(f1,Math.cos(a)*3.1,Math.sin(a)*3.1,1.7);mesh(ball(.045,12,10),new THREE.MeshBasicMaterial({color:hot('#3ee6c8',3)}),-1.18,2.02,0,arm);anim.push(t=>arm.rotation.y=-a+Math.sin(t*.8+k)*.07)}
+const cells=[];for(let k=0;k<40;k++){const c=mesh(new THREE.SphereGeometry(.03+Math.random()*.04,14,10),holo(hot(k%3?'#ff5a6e':'#3ee6c8',.9),.7),0,0,0,f1);c.userData={a:Math.random()*6.3,r:2.2+Math.random()*3,y:.5+Math.random()*4.5,s:.1+Math.random()*.3};cells.push(c)}
+anim.push(t=>cells.forEach(c=>{const u=c.userData;c.position.set(Math.cos(u.a+t*u.s)*u.r,u.y+Math.sin(t+u.a)*.2,Math.sin(u.a+t*u.s)*u.r)}));
+const ear=new THREE.Group();ear.position.set(-4,2.2,-3);f1.add(ear);mesh(earGeo,std(0xe0a888,{vertexColors:true,emissive:0x2a1408,roughness:.5,metalness:0}),0,0,0,ear).scale.setScalar(.95);
+sprite('Real in 2022','#ffc857',2.2,f1,-4,3.4,-3);anim.push(t=>ear.rotation.y=t*.6);
+ear.traverse(o=>{if(o.isMesh){o.userData={tip:'Already real: a printed ear',fn:()=>openM(`<p class="kk">Already real today</p><h2>A 3D-printed ear</h2><div class="big">2022</div><p>Doctors implanted an ear printed from a young woman's own cartilage cells. It was a first-in-human trial. A whole heart is much harder: that is the 2050 part.</p>${src('ear')}`)};clicks[1].push(o)}});
+glass.userData={tip:'Print an organ',fn:()=>ACT[1]()};clicks[1].push(glass);
+const scope=new THREE.Group();scope.position.set(4,0,-2.2);scope.rotation.y=-.7;f1.add(scope);{const w=std(0xf0f4f5,{metalness:.5}),d=std(0x2a3036,{metalness:.6});
+  mesh(rbox(1.2,.08,.95,.03),w,0,.92,0,scope);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>mesh(cyl(.035,.03,.88,14),d,a*.52,.44,b*.4,scope));mesh(rbox(.5,.3,.8,.03),w,.3,.72,0,scope);[.79,.65].forEach(y=>mesh(rbox(.16,.02,.03,.008),steelM,.3,y,.41,scope));
+  mesh(rbox(.46,.09,.56,.035),d,-.05,1.0,.02,scope);mesh(tube([[-.05,1.0,-.2],[-.05,1.3,-.27],[-.05,1.62,-.24],[-.05,1.86,-.1],[-.05,1.88,.02]],[.075,.06],26,16),w,0,0,0,scope);mesh(rbox(.34,.035,.3,.01),d,-.05,1.3,.06,scope);mesh(rbox(.2,.008,.07,.003),std(0xbfe8f0,{roughness:.1}),-.05,1.322,.08,scope);[-1,1].forEach(q=>{mesh(rbox(.02,.012,.12,.004),steelM,-.05+q*.11,1.326,.06,scope);
+    mesh(cyl(.06,.06,.04,24),steelM,-.05+q*.1,1.18,-.24,scope).rotation.z=Math.PI/2;mesh(cyl(.035,.035,.07,20),d,-.05+q*.13,1.18,-.24,scope).rotation.z=Math.PI/2;
+    const e=mesh(turn([[0,0],[.036,0],[.036,.2],[.046,.21],[.046,.27],[.03,.285],[0,.27]],20),d,-.05+q*.05,1.94,.02,scope);e.rotation.set(-.6,0,q*-.06)});
+  mesh(turn([[0,1.68],[.075,1.68],[.095,1.72],[.095,1.8],[.12,1.84],[.12,1.94],[.08,2],[0,2]],28),w,-.05,0,.08,scope);[0,1,2].forEach(k=>{const o=mesh(turn([[0,-.2],[.018,-.2],[.026,-.16],[.036,-.13],[.036,0],[0,0]],18),k?d:steelM,-.05,1.71,.08,scope);if(k)o.rotation.set(-.75,k*2.1,0,'YXZ')});
+  mesh(cyl(.07,.08,.06,24),d,-.05,1.08,.08,scope);bake(scope);mesh(cyl(.045,.045,.02,20),new THREE.MeshBasicMaterial({color:hot('#fff0c8',2)}),-.05,1.12,.08,scope);shade(scope,0,0,1.9,1.6)}
+sprite('Microscope','#3ee6c8',1.8,scope,0,2.7,0);scope.traverse(o=>{if(o.isMesh){o.userData={tip:'Look in the microscope',fn:()=>microscope()};clicks[1].push(o)}});
+
+
+/* ---------- FLOOR 2 · organ library: match each patient with the right jar, a drone delivers it ---------- */
+const f2=floors[2];roomShell(f2,0x0e2a18,0x0f2216,'#7dd87a');
+{const L=new THREE.PointLight(new THREE.Color('#7dd87a'),1.2,15);L.position.set(0,5,0);f2.add(L);const L2=new THREE.PointLight(0xffffff,.25,10);L2.position.set(0,3.5,4);f2.add(L2)}
+const ORG=[['Heart','#ff5a6e'],['Kidney','#ff9a5a'],['Lung','#ff8fb0'],['Liver','#c0603a'],['Kidney','#ff9a5a'],['Cornea','#8fd8ff']];
+const PAT=[['Lina, 9','Heart'],['Karim, 45','Kidney'],['Fatma, 71','Lung'],['Sami, 23','Liver'],['Nour, 38','Kidney'],['Hedi, 64','Cornea']];
+let nextP=0,flying=false;const jars=[],jarB=std(0x56646c,{metalness:.45,roughness:.4}),jarT=std(0x7f8d93,{metalness:.6,roughness:.4}),jarG=new THREE.MeshPhysicalMaterial({color:0xccffee,transparent:true,opacity:.13,roughness:0,side:THREE.DoubleSide,depthWrite:false}),jarW=new THREE.MeshBasicMaterial({color:0x58a890,transparent:true,opacity:.1,depthWrite:false});
+ORG.forEach((o,k)=>{const a=-1.1+k*.44,x=Math.sin(a)*5.6,z=-Math.cos(a)*5.6,j=new THREE.Group();j.position.set(x,0,z);f2.add(j);
+  mesh(rbox(1.3,1.12,1,.06),jarB,0,.58,0,j);mesh(rbox(1.38,.08,1.08,.03),jarT,0,1.16,0,j);mesh(rbox(1.34,.1,1.04,.03),labD,0,.06,0,j);const fr=new THREE.Group();fr.position.set(0,.62,.5);j.add(fr);mesh(rbox(.86,.62,.03,.012),labD,0,0,0,fr);[-.2,-.12,-.04].forEach(y=>mesh(rbox(.6,.022,.02,.006),jarB,0,y,.02,fr));mesh(cyl(.035,.035,.03,18),steelM,.32,.18,.02,fr).rotation.x=Math.PI/2;mesh(rbox(.36,.12,.02,.008),new THREE.MeshBasicMaterial({color:hot(o[1],.9)}),-.12,.18,.018,fr);bake(fr);
+  mesh(turn([[0,1.2],[.47,1.2],[.47,1.26],[.44,1.3],[.4,1.3],[0,1.28]],36),jarT,0,0,0,j);mesh(turn([[.4,2.48],[.46,2.48],[.47,2.54],[.44,2.6],[.3,2.64],[.09,2.66],[.09,2.74],[.05,2.78],[0,2.78]],36),labM,0,0,0,j);[-1,1].forEach(q=>mesh(cyl(.018,.018,1.24,10),steelM,q*.45,1.88,0,j));mesh(cyl(.41,.41,1.2,32),jarW,0,1.88,0,j);bake(j);
+  mesh(new THREE.CylinderGeometry(.42,.42,1.3,36,1,true),jarG,0,1.85,0,j);shade(j,0,0,2.1,1.8);
+  const om=mesh(OGEO[o[0]][0],organMat,0,1.88,0,j);om.scale.setScalar(OGEO[o[0]][1]);
+  const halo=mesh(new THREE.TorusGeometry(.5,.03,6,40),new THREE.MeshBasicMaterial({color:hot(o[1],2.4)}),0,1.22,0,j);halo.rotation.x=Math.PI/2;
+  sprite(o[0],o[1],1.6,j,0,2.95,0);const J={g:j,used:false,k};jars.push(J);anim.push(t=>{om.rotation.y=t;halo.visible=om.visible=!J.used});
+  j.traverse(m=>{if(m.isMesh){m.userData={tip:'Send the '+o[0].toLowerCase(),fn:()=>pickJar(J)};clicks[2].push(m)}})});
+const listTex=ctex(1100,300,(g,w,h)=>{g.fillStyle='#04140a';g.fillRect(0,0,w,h);g.fillStyle='#7dd87a';g.fillRect(0,0,w,10);g.textAlign='center';g.font='600 56px "Instrument Sans",sans-serif';g.fillText('Waiting list · 2050',w/2,84);
+  g.font='600 160px "Instrument Sans",sans-serif';g.fillStyle=nextP>=6?'#7dd87a':'#ffffff';g.fillText(nextP>=6?'0':String(6-nextP),w/2,255)});
+mesh(new THREE.PlaneGeometry(3.67,1),tmat(listTex),0,5.1,-5.6,f2);
+const PLOOK=[{hs:'long',skin:0xd6a882,hair:0x2a1a10,blanket:0xd84a80,s:.8},{skin:0xa87a5a,hair:0x1a1010,blanket:0x3a6ab8},{hs:'bun',glasses:1,skin:0xc69a7a,hair:0xdddddd,blanket:0xb89a50},{skin:0xb88a6a,hair:0x3a2410,blanket:0x3a9a6a},{skin:0xd6a882,scarf:0x8a3a6a,blanket:0x7a5ab8},{skin:0xa87a5a,hair:0x9a9a9a,bald:1,blanket:0xb86a4a}];
+// a patient lying on their back, head toward -z; "up" is the hip pivot, so the upper body can sit up when they are saved
+const quiltGeo=grid(44,44,(u,v)=>{const x=(u-.5)*1.02,z=-.14+v*1.08,a=Math.abs(x),side=Math.max(0,a-.4),k=Math.min(1,v*7);return V3(Math.sign(x)*Math.min(a,.42+side*.25),(.035+.1*bell(a,.1,.085)*k*(1-.25*v)+.07*bell(a,.1,.06)*bell(z,.83,.07)+.007*Math.sin(x*31+z*17)*Math.sin(z*23)+.006*Math.sin(z*40+x*9))*(side?Math.max(0,1-side*9):1)-side*1.7,z)});
+quiltGeo.index.array.reverse();quiltGeo.computeVertexNormals();
+function patient(o){const g=new THREE.Group(),bl=std(o.blanket,{roughness:.95,metalness:0,side:THREE.DoubleSide});mesh(quiltGeo,bl,0,.02,0,g);mesh(rbox(.9,.05,.2,.022),std(0xb9c2c6,{roughness:.9,metalness:0}),0,.12,-.1,g);
+  const up=new THREE.Group();up.position.set(0,.02,-.06);g.add(up);const u=upper({skin:o.skin,hair:o.hair,scarf:o.scarf,bald:o.bald,hs:o.hs,glasses:o.glasses,shirt:0x6a98b8,wear:'gown'});
+  u.torso.rotation.x=-Math.PI/2;u.torso.position.y=.09;u.torso.scale.setScalar(.88);up.add(u.torso);u.head.rotation.x=.12;u.arms.forEach((a,k)=>{a.rotation.x=-.12;a.rotation.z=(k?1:-1)*.1});
+  g.scale.setScalar(o.s||1);return {g,up,head:u.head}}
+const frameM=std(0x9aa4ac,{metalness:.6,roughness:.35}),sheetM=std(0xb4bdc4,{roughness:.8}),panelM=std(0x7fb0c8,{roughness:.5});
+const wheelG=fuse([[turn([[0,-.014],[.045,-.014],[.052,-.006],[.052,.006],[.045,.014],[0,.014]],20),null,at(0,.052,0,0,0,Math.PI/2)]]);
+const bedG=(()=>{const b=new THREE.Group(),rail=(p,r,m)=>mesh(tube(p,r||.016,p.length*7,10),m||frameM,0,0,0,b);[[-.4,-.85],[.4,-.85],[-.4,.85],[.4,.85]].forEach(([x,z])=>{mesh(cyl(.028,.022,.36,14),frameM,x,.28,z,b);mesh(wheelG,darkM,x,0,z,b);mesh(rbox(.05,.05,.07,.012),frameM,x,.11,z,b)});
+  mesh(rbox(.9,.07,1.86,.025),frameM,0,.46,0,b);mesh(rbox(.7,.05,1.5,.02),darkM,0,.4,0,b);mesh(rbox(.86,.17,1.82,.06),sheetM,0,.59,0,b);[-.88,-.3,.3,.88].forEach(z=>mesh(rbox(.87,.012,.02,.005),frameM,0,.6,z,b));
+  [[-.95,.55],[.95,.32]].forEach(([z,h])=>{mesh(rbox(.8,h-.06,.045,.02),panelM,0,.58+h/2,z,b);mesh(rbox(.56,h*.4,.055,.02),sheetM,0,.58+h/2,z,b);rail([[-.44,.44,z],[-.44,.5+h,z],[-.4,.6+h,z],[0,.61+h,z],[.4,.6+h,z],[.44,.5+h,z],[.44,.44,z]],.024)});
+  [-1,1].forEach(q=>{rail([[q*.47,.52,-.55],[q*.48,.8,-.53],[q*.48,.88,-.42],[q*.48,.88,.12],[q*.48,.8,.23],[q*.47,.52,.25]],.015);rail([[q*.48,.7,-.54],[q*.48,.7,.24]],.01);[-.35,-.15,.05].forEach(z=>mesh(cyl(.009,.009,.34,8),frameM,q*.48,.7,z,b))});
+  const pil=ball(.3,28,18);{const p=pil.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i)/.3,z=p.getZ(i)/.3;p.setXYZ(i,Math.sign(x)*Math.abs(x)**.6*.33,p.getY(i)*.26*(1+.12*Math.sin(x*6+z*4)),Math.sign(z)*Math.abs(z)**.6*.19)}pil.computeVertexNormals()}mesh(pil,sheetM,0,.71,-.74,b);mesh(rbox(.2,.26,.012,.005),whiteM,0,.66,.99,b);mesh(rbox(.09,.03,.02,.006),frameM,0,.8,.995,b);return bake(b)})();
+function bed(b){b.add(bedG.clone());shade(b,0,0,1.7,2.6)}
+const ecgTex=ctex(128,64,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.moveTo(0,36);[[30,36],[40,30],[48,36],[56,36],[62,8],[70,58],[76,36],[128,36]].forEach(([x,y])=>g.lineTo(x,y));g.stroke()});
+function monitor(b,m,x,z){mesh(cyl(.018,.018,1.4,12),frameM,x,.72,z,b);for(let q=0;q<4;q++){const a=q*Math.PI/2+.8,X=Math.sin(a)*.2,Z=Math.cos(a)*.2;mesh(tube([[0,.1,0],[X*.6,.085,Z*.6],[X,.06,Z]],.013,8,8),frameM,x,0,z,b);mesh(ball(.025,10,8),darkM,x+X,.027,z+Z,b)}const s=new THREE.Group();s.position.set(x,1.45,z);s.rotation.y=-.3;b.add(s);
+  {const c=new THREE.Group();s.add(c);mesh(rbox(.44,.36,.08,.025),whiteM,0,-.02,-.012,c);mesh(rbox(.38,.26,.02,.008),darkM,0,.0,.018,c);[-.14,-.09,-.04].forEach(X=>mesh(cyl(.013,.013,.012,12),panelM,X,-.165,.03,c).rotation.x=Math.PI/2);mesh(cyl(.02,.02,.02,16),steelM,.13,-.165,.032,c).rotation.x=Math.PI/2;mesh(tube([[-.1,.16,-.01],[-.08,.21,-.01],[.08,.21,-.01],[.1,.16,-.01]],.011,14,8),darkM,0,0,0,c);mesh(tube([[-.2,-.1,0],[-.3,-.35,.05],[-.36,-.6,0],[-.34,-.62,-.1]],.007,20,6),darkM,0,0,0,c);bake(c)}const sc=mesh(new THREE.PlaneGeometry(.34,.22),new THREE.MeshBasicMaterial({map:ecgTex,color:m.color,toneMapped:false}),0,0,.032,s);anim.push(()=>{sc.material.color.copy(m.color);ecgTex.offset.x=(performance.now()/1500)%1});ecgTex.wrapS=THREE.RepeatWrapping}
+const beds=PAT.map((p,k)=>{const b=new THREE.Group();b.position.set(-4+k*1.6,0,1.4);f2.add(b);
+  bed(b);const pt=patient(PLOOK[k]);pt.g.position.set(0,.68,0);b.add(pt.g);const body=pt.up;
+  const bm=new THREE.MeshStandardMaterial({color:0xff3b4e,emissive:0x6a0a14});monitor(b,bm,.62,-.55);
+  const ring=mesh(new THREE.TorusGeometry(1,.04,6,48),new THREE.MeshBasicMaterial({color:hot('#ffc857',2.6)}),0,.03,0,b);ring.rotation.x=Math.PI/2;
+  const B={b,body,bm,ring,saved:false,tg:tag(b,0,1.75,.3,p[0],'Needs a '+p[1].toLowerCase(),'#ff8a98',1.55)};
+  b.traverse(m=>{if(m.isMesh){m.userData={tip:p[0]+' needs a '+p[1].toLowerCase(),fn:()=>{if(!B.saved)toast(p[0].split(',')[0]+' needs a '+p[1].toLowerCase()+': click its jar at the back')}};clicks[2].push(m)}});return B});
+const drone=new THREE.Group();drone.scale.setScalar(1.6);f2.add(drone);{const w=std(0xeef2f3,{metalness:.3,roughness:.3}),B0=new THREE.Group();drone.add(B0);mesh(loft([[.085,.05,.06],[.075,.13,.16],[.03,.185,.235],[-.02,.19,.24],[-.06,.13,.17],[-.07,.05,.06]],30),w,0,0,0,B0);mesh(loft([[.105,.03,.04],[.095,.075,.1],[.06,.09,.13]],24),labD,0,0,-.02,B0);
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>{mesh(tube([[a*.1,0,b*.1],[a*.22,.02,b*.22],[a*.32,.015,b*.32]],[.03,.02],10,10),w,0,0,0,B0);mesh(turn([[0,-.04],[.035,-.04],[.045,-.01],[.045,.03],[.03,.055],[.012,.06],[.012,.085],[0,.085]],20),labD,a*.32,0,b*.32,B0);mesh(new THREE.TorusGeometry(.195,.011,8,36),labD,a*.32,.075,b*.32,B0).rotation.x=Math.PI/2;[0,1].forEach(q=>{const m=mesh(cyl(.005,.005,.39,6),labD,a*.32,.06,b*.32,B0);m.rotation.set(Math.PI/2,0,q*Math.PI/2)})});
+  [-1,1].forEach(q=>{mesh(tube([[q*.12,-.05,-.1],[q*.2,-.2,-.12],[q*.21,-.24,-.12]],.01,10,8),labD,0,0,0,B0);mesh(tube([[q*.12,-.05,.1],[q*.2,-.2,.12],[q*.21,-.24,.12]],.01,10,8),labD,0,0,0,B0);mesh(tube([[q*.21,-.235,-.22],[q*.21,-.245,0],[q*.21,-.235,.22]],.012,12,8),labD,0,0,0,B0);mesh(tube([[q*.04,-.06,0],[q*.13,-.13,0],[q*.14,-.25,0],[q*.08,-.33,0]],[.012,.007],16,8),steelM,0,0,0,B0)});
+  mesh(rbox(.1,.03,.01,.004),std(0xc4242c),0,.045,.215,B0).rotation.x=-.5;bake(B0)}mesh(new THREE.SphereGeometry(.07,8,8),new THREE.MeshBasicMaterial({color:hot('#7dd87a',3)}),0,-.06,.26,drone);
+const propM=std(0x26302a,{side:THREE.DoubleSide}),propG=fuse([0,1,2].map(k=>[loft([[.18,.004,.002],[.15,.016,.003],[.07,.022,.004],[.01,.01,.006]],10),null,at(0,0,0,0,k*2.094,0).multiply(at(0,0,0,Math.PI/2,.35))]));
+const props=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>mesh(propG,propM,a*.32,.085,b*.32,drone));
+const carry=mesh(heartGeo,liveMat,0,-.3,0,drone),load=k=>{const q=OGEO[ORG[k][0]];carry.geometry=q[0];carry.scale.setScalar(q[1]*.5)};carry.visible=false;drone.position.set(0,4.2,0);
+anim.push((t,dt)=>{props.forEach(p=>p.rotation.y+=dt*40);if(!flying&&!tws.some(w=>w.o===drone))drone.position.y=4.2+Math.sin(t*2)*.12;
+  beds.forEach((B,k)=>{B.ring.visible=k===nextP&&!flying;B.ring.scale.setScalar(1+.08*Math.sin(t*5));B.body.rotation.x+=((B.saved?1.25:0)-B.body.rotation.x)*Math.min(1,dt*2)})});
+function pickJar(J){if(nextP>=6){if(emerg.on)return pickEmergency(J);return emerg.done?benefits2():null}if(flying)return toast('The drone is on its way…');if(!J||J.used)return toast('This jar is empty');
+  const p=PAT[nextP],nm=p[0].split(',')[0];if(ORG[J.k][0]!==p[1]){tone(150,.3,.06,'square');return toast(`${nm} needs a ${p[1].toLowerCase()}, not a ${ORG[J.k][0].toLowerCase()}`)}
+  const B=beds[nextP];J.used=true;flying=true;tone(660,.12);toast(`Picking up the ${p[1].toLowerCase()} for ${nm}…`);
+  tween(drone,new THREE.Vector3(J.g.position.x,3.4,J.g.position.z),1.1,0,()=>{carry.visible=true;load(J.k);tone(780,.1);
+    tween(drone,new THREE.Vector3(B.b.position.x,2.5,B.b.position.z),1.3,.15,()=>{carry.visible=false;flying=false;B.saved=true;B.bm.color.set('#7dd87a');B.bm.emissive.setHex(0x1d5a1b);
+      B.tg.set(p[0],'Saved · no waiting','#7dd87a');nextP++;listTex.redraw();tone(880,.15);setTimeout(()=>tone(1175,.2),120);toast(`${nm} is saved`);$('#act').innerHTML=actText(2);
+      tween(drone,new THREE.Vector3(0,4.2,0),1,.3);if(nextP>=6)setTimeout(startEmergency,1500)})})}
+const emerg={on:false,done:false,need:'Heart',t:10,siren:0};
+const stretch=new THREE.Group();stretch.position.set(0,0,3.7);stretch.visible=false;f2.add(stretch);
+{const b=new THREE.Group();stretch.add(b);mesh(rbox(.84,.05,1.96,.02),frameM,0,.7,0,b);mesh(rbox(.8,.1,1.9,.045),std(0x2f5f7a,{roughness:.7}),0,.77,0,b);[-1,1].forEach(q=>{mesh(tube([[q*.34,.68,-.75],[q*.34,.15,.72]],.02,8,10),frameM,0,0,0,b);mesh(tube([[q*.34,.68,.75],[q*.34,.15,-.72]],.02,8,10),frameM,0,0,0,b);mesh(tube([[q*.43,.72,-.6],[q*.46,.95,-.55],[q*.46,.95,.35],[q*.43,.72,.4]],.013,26,8),frameM,0,0,0,b);[-.72,.72].forEach(z=>{mesh(wheelG,darkM,q*.34,0,z,b).scale.setScalar(1.3);mesh(rbox(.05,.07,.07,.012),frameM,q*.34,.15,z,b)})});
+  [-1,1].forEach(q=>mesh(tube([[-.3,.7,q*.96],[-.28,.74,q*1.08],[.28,.74,q*1.08],[.3,.7,q*.96]],.016,22,8),darkM,0,0,0,b));mesh(cyl(.014,.014,.7,8),frameM,0,.15,.72,b).rotation.z=Math.PI/2;mesh(cyl(.014,.014,.7,8),frameM,0,.15,-.72,b).rotation.z=Math.PI/2;bake(b);shade(stretch,0,0,1.6,2.6)}
+const EP=patient({skin:0xc69a7a,hair:0x2a1a10,blanket:0x8a96a0});EP.g.position.set(0,.86,0);stretch.add(EP.g);const ebody=EP.up;
+const ebm=new THREE.MeshStandardMaterial({color:0xff3b4e,emissive:0x6a0a14});mesh(new THREE.SphereGeometry(.09,12,10),ebm,.3,.95,.9,stretch);
+const etag=tag(stretch,0,1.9,0,'Emergency','','#ff3b4e',1.8);const eLight=new THREE.PointLight(0xff2030,0,16);eLight.position.set(0,5,2);f2.add(eLight);
+function startEmergency(){jars.forEach(j=>j.used=false);const ch=['Heart','Lung','Liver','Cornea','Kidney'];emerg.need=ch[Math.floor(Math.random()*ch.length)];emerg.on=true;emerg.t=10;
+  stretch.visible=true;ebm.color.setHex(0xff3b4e);ebm.emissive.setHex(0x6a0a14);ebody.rotation.x=0;etag.set('Emergency','Needs a '+emerg.need.toLowerCase()+' now','#ff3b4e');
+  toast('Emergency. The printers refilled every jar. You have 10 seconds.');$('#act').innerHTML=actText(2)}
+function pickEmergency(J){if(flying)return toast('The drone is on its way…');if(!J||J.used)return toast('This jar is empty');
+  if(ORG[J.k][0]!==emerg.need){tone(150,.3,.06,'square');return toast(`Wrong organ. The patient needs a ${emerg.need.toLowerCase()}`)}
+  emerg.on=false;J.used=true;flying=true;const left=Math.ceil(emerg.t);tone(660,.12);
+  tween(drone,new THREE.Vector3(J.g.position.x,3.4,J.g.position.z),.6,0,()=>{carry.visible=true;load(J.k);
+    tween(drone,new THREE.Vector3(0,2.6,3.7),.7,.05,()=>{carry.visible=false;flying=false;emerg.done=true;ebm.color.set('#7dd87a');ebm.emissive.setHex(0x1d5a1b);ebody.rotation.x=1.25;
+      etag.set('Saved in time',left+' seconds to spare','#7dd87a');eLight.intensity=0;tone(880,.15);setTimeout(()=>tone(1175,.25),120);toast('Saved in time. In 2050, the organ is already printed.');
+      $('#act').innerHTML=actText(2);tween(drone,new THREE.Vector3(0,4.2,0),1,.3);setTimeout(()=>{done(2);benefits2()},1600)})})}
+anim.push((t,dt)=>{const show=cur===2&&emerg.on;$('#count').classList.toggle('on',show);if(!show){if(cur===2&&!emerg.on)eLight.intensity=0;return}
+  emerg.t-=dt;$('#count').innerHTML=Math.max(0,Math.ceil(emerg.t))+'<small>seconds left</small>';eLight.intensity=Math.sin(t*12)>0?2.5:.3;
+  emerg.siren-=dt;if(emerg.siren<=0){emerg.siren=.5;tone(Math.floor(t*2)%2?900:700,.4,.03,'square')}
+  if(emerg.t<=0){emerg.on=false;tone(110,.8,.07,'sawtooth');etag.set('Too late','Try again','#ff3b4e');toast('Too late. Another emergency is coming…');setTimeout(()=>{if(!emerg.done)startEmergency()},2500)}});
+function benefits2(){openM(`<p class="kk">The benefits</p><h2>Waiting list: 0</h2><div class="chips">
+  <div>${ic('timer')}No more waiting lists: an organ is ready when you need it.</div><div>${ic('dna')}Made from your own cells: no rejection and no strong medicines for life.</div>
+  <div>${ic('ban')}No need for organ trafficking: nobody has to sell a kidney.</div><div>${ic('hospital')}Doctors can replace an organ before it fails, not after.</div></div><button class="btn" id="up">Continue exploring</button>`);$('#up').onclick=()=>{closeM();goFloor(3)}}
+
+/* ---------- FLOOR 3 · the price tag: three buyers, then three risk alarms ---------- */
+const f3=floors[3];roomShell(f3,0x2a1218,0x1c0e12,'#ff9a5a');
+{const L=new THREE.PointLight(new THREE.Color('#ff9a5a'),1.3,15);L.position.set(0,5,2);f3.add(L);const L2=new THREE.PointLight(0xffffff,.5,9);L2.position.set(0,3,3);f3.add(L2)}
+const vend=new THREE.Group();vend.position.set(0,0,-4.2);f3.add(vend);{const b=std(0x2a2f38,{metalness:.6,roughness:.4}),o=new THREE.MeshBasicMaterial({color:hot('#ff9a5a',1.8)}),V0=new THREE.Group();vend.add(V0);mesh(rbox(3.7,4.5,1.3,.09),b,0,2.37,0,V0);[-1.45,1.45].forEach(x=>[-.4,.4].forEach(z=>mesh(cyl(.12,.16,.14,16),steelM,x,.07,z,V0)));[-1,1].forEach(q=>{mesh(rbox(.1,4.2,.12,.035),steelM,q*1.68,2.5,.68,V0);mesh(rbox(.03,3.9,.03,.01),o,q*1.76,2.5,.67,V0)});[4.53,.42].forEach(y=>mesh(rbox(3.46,.1,.12,.035),steelM,0,y,.68,V0));mesh(rbox(3.2,.18,.7,.05),b,0,4.7,.1,V0);
+  mesh(rbox(1.5,.26,.08,.03),darkM,-.6,.24,.67,V0);mesh(rbox(1.3,.06,.12,.02),steelM,-.6,.34,.7,V0);for(let k=0;k<7;k++)[-1,1].forEach(q=>mesh(rbox(.02,.05,.8,.008),darkM,q*1.855,1+k*.12,0,V0));bake(V0);shade(vend,0,.1,5,2.8);
+  const P0=new THREE.Group();P0.position.set(1.1,.92,.72);vend.add(P0);mesh(rbox(.5,.13,.04,.012),steelM,0,0,0,P0);mesh(rbox(.24,.022,.02,.006),darkM,-.06,.02,.03,P0);mesh(ringG(.035,.007,20),darkM,.18,.015,.025,P0);bake(P0)}
+let vStat='';
+const vtex=ctex(720,900,(g,w,h)=>{g.fillStyle='#090b10';g.fillRect(0,0,w,h);g.fillStyle='#ff9a5a';g.font='600 64px "Instrument Sans",sans-serif';g.textAlign='center';g.fillText('Organs 2050',w/2,80);
+  [['heart','Heart','10 coins'],['lungs','Lungs','$$$$$'],['bean','Kidney','$$$$$'],['eye','Eye','$$$$$'],['liver','Liver','$$$$$'],['bone','Knee','$$$$$']].forEach((o,k)=>{const x=130+(k%3)*230,y=200+Math.floor(k/3)*330;icDraw(g,o[0],x,y+24,110,'#f4e9e2');g.fillStyle='#f4e9e2';
+  g.font='600 34px "Instrument Sans",sans-serif';g.fillText(o[1],x,y+130);g.fillStyle='#ffc857';g.fillText(o[2],x,y+180)});
+  if(vStat){g.fillStyle=vStat==='ok'?'rgba(20,130,50,.9)':'rgba(170,20,40,.9)';g.fillRect(0,340,w,230);g.fillStyle='#fff';g.font='600 92px "Instrument Sans",sans-serif';g.fillText(vStat==='ok'?'Approved':'Declined',w/2,490)}});
+mesh(new THREE.PlaneGeometry(3.2,4),tmat(vtex),0,2.5,.71,vend);
+mesh(rbox(.3,.02,.02,.006),new THREE.MeshBasicMaterial({color:hot('#ffc857',2)}),1.1,.885,.75,vend);
+const coinG=turn([[0,-.012],[.105,-.012],[.11,-.022],[.135,-.022],[.14,-.015],[.14,.015],[.135,.022],[.11,.022],[.105,.012],[0,.012]],32),coinM=std(0xffc03a,{metalness:1,roughness:.25,envMapIntensity:1.1,emissive:0x2a1800});
+const scale=new THREE.Group();scale.position.set(-4.6,0,-3);f3.add(scale);const brass=std(0xc89a4a,{metalness:.95,roughness:.25,envMapIntensity:1.1});mesh(turn([[0,0],[.5,0],[.5,.05],[.44,.09],[.3,.13],[.12,.2],[.07,.34],[.05,.6],[.075,.72],[.05,.84],[.04,1.6],[.06,1.9],[.045,2.05],[.04,2.34],[.09,2.4],[.09,2.46],[.04,2.52],[.055,2.58],[.02,2.64],[0,2.65]],36),brass,0,0,0,scale);shade(scale,0,0,1.6);
+const beamS=new THREE.Group();beamS.position.y=2.4;scale.add(beamS);mesh(tube([[-1.05,.0,0],[-.8,.07,0],[-.35,.03,0],[0,.08,0],[.35,.03,0],[.8,.07,0],[1.05,0,0]],t=>.022+.026*Math.sin(t*Math.PI),50,12),brass,0,0,0,beamS);[-1,1].forEach(q=>{mesh(ringG(.045,.012,20),brass,q*1.05,-.03,0,beamS);for(let k=0;k<3;k++){const a=k*2.094;mesh(tube([[q,-.05,0],[q+Math.sin(a)*.33,-.6,Math.cos(a)*.33]],.006,4,6),brass,0,0,0,beamS)}mesh(new THREE.TorusGeometry(.345,.016,8,40),brass,q,-.6,0,beamS).rotation.x=Math.PI/2});bake(beamS);
+const bowlG=turn([[0,-.17],[.12,-.155],[.24,-.1],[.32,-.03],[.345,0],[.33,0],[.23,-.08],[.12,-.135],[0,-.15]],36);
+[[-1,0xffc857,9],[1,0xff5a6e,1]].forEach(([q,c,n])=>{mesh(bowlG,std(c,{metalness:.7,roughness:.3,side:THREE.DoubleSide}),q,-.6,0,beamS);const h=new THREE.Group();h.position.set(q,-.7,0);beamS.add(h);for(let k=0;k<n;k++)mesh(coinG,coinM,Math.sin(k*2.4)*.13*(k%3?1:.2),(k/3|0)*.045,Math.cos(k*2.4)*.13*(k%3?1:.2),h);bake(h)});
+sprite('Rich','#ffc857',1,scale,-1,1.3,0);sprite('Poor','#ff5a6e',1,scale,1,1.3,0);anim.push(t=>beamS.rotation.z=.25+Math.sin(t)*.05);
+const BUY=[{n:'Business owner',d:'Tunis',coins:12,ok:1,wear:'suit',glasses:1,shirt:0x2d3a5a,pants:0x22262e,hair:0x1a1a1a,skin:0xc69a7a},
+ {n:'Nurse',d:'Sfax',coins:3,wear:'scrubs',shirt:0x6fa8c8,pants:0x6fa8c8,scarf:0x7a4a6a,skin:0xd6a882},
+ {n:'Farmer',d:'near Kasserine',coins:1,hat:1,beard:1,shirt:0x8a6a3a,pants:0x4a4030,hair:0x3a2a1a,skin:0xa87a5a}];
+const slot=new THREE.Vector3(1.1,.94,-3.4);
+const BP=BUY.map((o,k)=>{const x=-2.6+k*2.6,z=-1.2,P=person(o);P.g.position.set(x,0,z);P.g.rotation.y=Math.atan2(-x,4.9-z);f3.add(P.g);P.head.rotation.x=.1;
+  P.coins=[];for(let c=0;c<o.coins;c++){const m=mesh(coinG,coinM,x,2.2+c*.05,z,f3);m.home=m.position.clone();P.coins.push(m)}
+  P.tag=tag(f3,x,2.55+o.coins*.05,z,o.n+' · '+o.d,'Wallet: '+o.coins+' coin'+(o.coins>1?'s':''),'#ffc857',1.7);P.tried=false;
+  P.g.traverse(m=>{if(m.isMesh){m.userData={tip:'Try to buy a heart for the '+o.n.toLowerCase(),fn:()=>tryBuy(k)};clicks[3].push(m)}});return P});
+anim.push((t,dt)=>BP.forEach(P=>{P.head.rotation.x+=((P.sad?.6:.1)-P.head.rotation.x)*Math.min(1,dt*2);P.torso.rotation.x+=((P.sad?.15:0)-P.torso.rotation.x)*Math.min(1,dt*2)}));
+let buying=false,phase3=0;
+function tryBuy(k){if(phase3)return riskNext();const P=BP[k],o=BUY[k];if(buying)return;if(P.tried)return toast('Already tried. Click another person.');buying=true;P.tried=true;
+  const pay=o.ok?10:P.coins.length,paid=P.coins.slice(-pay);paid.forEach((c,i)=>tween(c,slot,.6,i*.07));tone(500,.1);
+  setTimeout(()=>{vStat=o.ok?'ok':'no';vtex.redraw();tone(o.ok?880:140,.5,.07,o.ok?'sine':'square');
+    if(o.ok){P.tag.set(o.n+' · '+o.d,'Bought a heart','#7dd87a');paid.forEach(c=>c.visible=false);const h=mesh(heartGeo,liveMat,P.g.position.x,2.5,P.g.position.z,f3);P.h=h;h.scale.setScalar(.22);anim.push(t=>h.rotation.y=t*2);toast('Approved: the business owner gets a heart.')}
+    else{P.tag.set(o.n+' · '+o.d,'Not enough money','#ff5a6e');paid.forEach((c,i)=>tween(c,c.home,.6,i*.07));P.sad=true;toast(`Declined: the ${o.n.toLowerCase()} has only ${o.coins} coin${o.coins>1?'s':''}.`)}
+    setTimeout(()=>{vStat='';vtex.redraw();buying=false;if(BP.every(p=>p.tried))setTimeout(startRisks,600);else $('#act').innerHTML=actText(3)},1500)},pay*70+700)}
+const RISKS=[
+ {i:'coins',t:'Cost',pos:[-3.6,3.9,-2.2],w:'New treatments start very expensive. If only rich people can pay, printed organs will make inequality worse: you just saw it.',fix:'Governments and insurance help pay, so money does not decide who lives.'},
+ {i:'flask-conical',t:'Safety',pos:[0,5.5,-3],w:'Printed organs are still in early trials: the 2022 printed-ear trial planned only 11 patients. Nobody knows how a printed heart behaves after 20 years.',fix:'Long trials and strict approval before any printed organ goes into a patient.',s:'ear'},
+ {i:'dna',t:'Ethics',pos:[3.6,3.9,-2.2],w:'Who owns your cells? And could rich people buy “better” organs they do not need, like a stronger heart for sport?',fix:'Clear laws: your cells belong to you, and printed organs are for healing, not upgrades.'}];
+const alarms=RISKS.map((r,k)=>{const g=new THREE.Group();g.position.set(...r.pos);g.visible=false;f3.add(g);
+  const tri=new THREE.Shape();tri.moveTo(0,.8);tri.lineTo(.75,-.5);tri.lineTo(-.75,-.5);tri.lineTo(0,.8);const mat=holo(hot('#ff3b4e',1.6),.55);const m=mesh(new THREE.ShapeGeometry(tri),mat,0,0,0,g);
+  const em=new THREE.Sprite(new THREE.SpriteMaterial({map:ctex(128,128,c=>{icDraw(c,r.i,64,64,96,'#171010')}),toneMapped:false,depthWrite:false}));em.scale.set(.6,.6,1);em.position.set(0,-.05,.05);g.add(em);
+  const A={g,mat,read:false,tg:tag(g,0,-.95,0,r.t,'Click me','#ff5a6e',1.3)};m.userData={tip:'Risk: '+r.t,fn:()=>{if(phase3)riskCard(k)}};clicks[3].push(m);return A});
+let sirenT=0;anim.push((t,dt)=>{alarms.forEach((A,k)=>{if(!A.g.visible)return;A.g.lookAt(cam.position);A.g.scale.setScalar(A.read?1:1+.08*Math.sin(t*8+k));A.mat.opacity=A.read?.35:(Math.sin(t*8+k)>0?.75:.3)});
+  if(cur===3&&phase3===1&&alarms.some(a=>!a.read)){sirenT-=dt;if(sirenT<=0){sirenT=1.8;tone(620,.25,.025,'square');setTimeout(()=>tone(520,.25,.025,'square'),260)}}});
+function startRisks(){phase3=1;alarms.forEach(a=>a.g.visible=true);toast('3 risk alarms are flashing. Click them.');$('#act').innerHTML=actText(3)}
+const court=new THREE.Group();court.visible=false;f3.add(court);
+const wood=std(0x4a2a1a,{roughness:.6});{const w2=std(0x6a3a22,{roughness:.45}),C0=new THREE.Group();court.add(C0);mesh(rbox(2.6,1.2,.95,.03),wood,0,.66,-2.4,C0);mesh(rbox(2.9,.09,1.2,.035),w2,0,1.33,-2.4,C0);mesh(rbox(2.74,.06,1.06,.025),w2,0,1.24,-2.4,C0);mesh(rbox(2.76,.14,1.08,.04),w2,0,.07,-2.4,C0);mesh(rbox(3.2,.3,1.7,.04),wood,0,.15,-3.1,C0);
+  [-.96,-.32,.32,.96].forEach(x=>{mesh(rbox(.54,.86,.03,.012),w2,x,.68,-1.925,C0);mesh(rbox(.42,.74,.03,.012),wood,x,.68,-1.905,C0)});[-1.3,1.3].forEach(x=>mesh(turn([[0,.1],[.09,.1],[.09,.18],[.06,.24],[.055,1.08],[.09,1.16],[.09,1.22],[0,1.22]],20),w2,x,0,-1.95,C0));
+  mesh(rbox(.9,1.5,.1,.05),w2,0,1.35,-3.62,C0);mesh(rbox(.72,1.3,.06,.05),std(0x5a1a24,{roughness:.8}),0,1.35,-3.56,C0);mesh(rbox(.42,.02,.3,.006),whiteM,-.5,1.39,-2.3,C0).rotation.y=.2;mesh(rbox(.3,.07,.22,.015),std(0x7a1f3a),-1,1.41,-2.45,C0).rotation.y=-.2;mesh(rbox(.28,.06,.2,.015),std(0x1f3a5a),-1,1.475,-2.45,C0).rotation.y=.1;bake(C0)}
+sprite('Court of 2050','#c89aff',2.2,court,0,.85,-1.5);
+const judge=person({wear:'robe',glasses:1,sad:0,shirt:0x15151a,pants:0x15151a,hair:0xf2f2f2,skin:0xc69a7a});judge.g.position.set(0,.3,-3.2);judge.g.scale.setScalar(1.3);court.add(judge.g);
+const gavel=new THREE.Group();gavel.position.set(.7,1.54,-2.3);court.add(gavel);{const m=std(0x5a2e16,{roughness:.35});mesh(turn([[0,-.26],[.022,-.26],[.03,-.2],[.02,-.1],[.018,.1],[.026,.2],[0,.24]],18),m,.24,0,0,gavel).rotation.z=Math.PI/2;mesh(turn([[0,-.14],[.075,-.14],[.085,-.12],[.085,-.09],[.068,-.07],[.07,.07],[.085,.09],[.085,.12],[.075,.14],[0,.14]],24),m,0,0,0,gavel);mesh(cyl(.071,.071,.03,24),brass,0,0,0,gavel);bake(gavel);mesh(turn([[0,0],[.14,0],[.14,.025],[.11,.04],[0,.04]],24),m,.66,1.375,-2.3,court)}
+const crowd=new THREE.Group();court.add(crowd);const crowdMat=holo(hot('#c89aff',.35),.4);for(let r=0;r<2;r++)for(let k=0;k<4;k++)[-1,1].forEach(sd=>{const x=sd*(2.8+r*.9),z=-1.6+k*1.1;chair(crowd,x,z,-sd*1.1);mesh(ghostGeo,crowdMat,x,.5,z,crowd).rotation.y=-sd*1.1});bake(crowd);
+const courtL=new THREE.PointLight(0xc89aff,0,14);courtL.position.set(0,5,0);f3.add(courtL);let bang=0,react=0;
+anim.push((t,dt)=>{if(bang>0){bang-=dt;gavel.rotation.z=bang>.15?-.9:0}react=Math.max(0,react-dt*.5);courtL.intensity=court.visible?1.2+react*3:0;if(!react&&court.visible)crowdMat.color.copy(hot('#c89aff',.35))});
+const CASES=[
+ {q:'A rich athlete wants a printed heart that is stronger than a normal one, to win races. Allow it?',yes:'Allowed. Soon every athlete will want one, and only the rich can pay.',no:'Refused. Printed organs are for healing, not for upgrades.'},
+ {q:'A company kept a copy of your cells. Now it wants to sell organs made from them. Allow it?',yes:'Allowed. The company makes money from your body, and you get nothing.',no:'Refused. Your cells belong to you.'}];
+let caseI=0;
+function startCourt(){phase3=2;vend.visible=false;alarms.forEach(a=>a.g.visible=false);BP.forEach(P=>{P.g.visible=false;P.tag.visible=false;P.coins.forEach(c=>c.visible=false);if(P.h)P.h.visible=false});
+  court.visible=true;bang=.4;tone(90,.4,.1);toast('The room turns into a courtroom. You are the jury.');$('#act').innerHTML=actText(3);setTimeout(()=>courtCard(),1400)}
+function courtCard(){if(phase3===3)return courtEnd();const c=CASES[caseI];openM(`<p class="kk">Court of 2050 · case ${caseI+1} of 2</p><h2>${c.q}</h2><div class="vote"><button data-v="1">${ic('check')}Allow</button><button data-v="0">${ic('x')}Refuse</button></div><p class="fb" id="fb"></p>`);
+  M.querySelectorAll('.vote button').forEach(b=>b.onclick=()=>{if($('#nx'))return;const y=b.dataset.v==='1';M.querySelectorAll('.vote button').forEach(x=>x.classList.toggle('on',x===b));
+    bang=.4;react=1;crowdMat.color.copy(hot(y?'#ff9a5a':'#7dd87a',.7));courtL.color.set(y?'#ff9a5a':'#7dd87a');setTimeout(()=>courtL.color.set('#c89aff'),2000);tone(90,.4,.1);setTimeout(()=>tone(y?300:600,.4,.05),200);
+    $('#fb').innerHTML=(y?'<span class="bad">':'<span class="good">')+(y?c.yes:c.no)+'</span>';caseI++;
+    M.querySelector('.card').insertAdjacentHTML('beforeend',`<button class="btn" id="nx">${caseI<2?'Next case ':'The court\'s verdict '}</button>`);$('#nx').onclick=()=>{if(caseI>=2){phase3=3;courtEnd()}else courtCard()}})}
+function courtEnd(){done(3);$('#act').innerHTML=actText(3);openM(`<p class="kk">The court's 2050 rules</p><h2>Fair, safe, and yours</h2><div class="chips"><div>${ic('stethoscope')}Printed organs are for healing, not for upgrades.</div><div>${ic('dna')}Your cells belong to you.</div><div>${ic('scale')}Everyone gets the same chance, rich or poor.</div></div><button class="btn" id="up">Continue exploring</button>`);$('#up').onclick=()=>{closeM();goFloor(4)}}
+function riskNext(){const k=alarms.findIndex(a=>!a.read);riskCard(k<0?0:k)}
+function riskCard(k){const r=RISKS[k],A=alarms[k];A.read=true;A.mat.color.copy(hot('#7dd87a',1.4));A.tg.set(r.t,'Checked','#7dd87a');const all=alarms.every(a=>a.read);
+  openM(`<p class="kk">Risk ${k+1} of 3</p>${ic(r.i,'lead')}<h2>${r.t}</h2><p>${r.w}</p><p><b>How to fix it:</b> ${r.fix}</p>${r.s?src(r.s):''}${all?'<button class="btn" id="up">Enter the courtroom</button>':'<button class="btn" data-close>Check the next alarm</button>'}`);
+  M.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeM);if(all){$('#up').onclick=()=>{closeM();startCourt()}}$('#act').innerHTML=actText(3)}
+
+/* ---------- FLOOR 4 · the people of 2050: new jobs ---------- */
+const fj=floors[4];roomShell(fj,0x1e1636,0x151026,'#c89aff');
+{const L=new THREE.PointLight(new THREE.Color('#c89aff'),1.2,15);L.position.set(0,5,1);fj.add(L);const L2=new THREE.PointLight(0xffffff,.6,10);L2.position.set(0,3,4);fj.add(L2)}
+const JOBS=[
+ {n:'Bioprinter engineer',who:'Yasmine',e:'wrench',col:'#3ee6c8',say:'I will design and repair the machines that print organs, layer by layer.',skills:['Engineering','3D design','Biology'],o:{sad:0,hs:'long',glasses:1,shirt:0x3a4a6a,pants:0x2a3040,hair:0x1a1010,skin:0xc69a7a}},
+ {n:'Cell farmer',who:'Omar',e:'test-tubes',col:'#7dd87a',say:'I will grow billions of your own cells in warm tanks, so they are ready to print.',skills:['Biology','Chemistry','Patience'],o:{sad:0,beard:1,shirt:0x3a6a4a,pants:0x2a3a2a,hair:0x2a1a10,skin:0xa87a5a}},
+ {n:'Organ-safety inspector',who:'Salma',e:'search',col:'#ffc857',say:'I will test every printed organ before it goes into a patient. If it is not safe, it does not leave the lab.',skills:['Medicine','Testing','Ethics'],o:{sad:0,wear:'coat',shirt:0xe8e8e8,pants:0x3a3f48,scarf:0x2a5a8a,skin:0xd6a882}}];
+const met=[false,false,false];
+const tankM=new THREE.MeshPhysicalMaterial({color:lin('#4fc46a'),transparent:true,opacity:.42,roughness:.05,clearcoat:1,depthWrite:false}),tankCap=turn([[0,0],[.15,0],[.155,.03],[.15,.07],[.135,.09],[0,.09]],28);
+const WK=JOBS.map((j,k)=>{const x=-3.2+k*3.2,z=-.6,P=person(j.o);P.g.position.set(x,.15,z);P.g.rotation.y=Math.atan2(-x,5.4-z);fj.add(P.g);P.wave=0;
+  mesh(turn([[0,0],[.92,0],[.92,.04],[.86,.07],[.84,.13],[.78,.15],[0,.15]],48),std(0x4a3a6a,{metalness:.5}),x,0,z,fj);const r=mesh(new THREE.TorusGeometry(.8,.03,6,48),new THREE.MeshBasicMaterial({color:hot(j.col,2.4)}),x,.16,z,fj);r.rotation.x=Math.PI/2;
+  const px=x+(k===2?-1.1:1.1),pz=z+(k===2?.55:-.4),pg=new THREE.Group();pg.position.set(px,0,pz);fj.add(pg);
+  if(k===0){{const b=new THREE.Group();pg.add(b);mesh(rbox(.86,.8,.66,.05),labM,0,.46,0,b);mesh(rbox(.9,.06,.7,.02),labD,0,.04,0,b);mesh(rbox(.9,.05,.7,.02),labD,0,.87,0,b);mesh(rbox(.4,.26,.02,.01),darkM,-.14,.62,.335,b);mesh(rbox(.34,.2,.02,.008),new THREE.MeshBasicMaterial({color:hot('#3ee6c8',.5)}),-.14,.62,.342,b);[.7,.62,.54].forEach(y=>mesh(cyl(.022,.022,.02,14),y>.65?tealM:steelM,.24,y,.34,b).rotation.x=Math.PI/2);[.3,.24,.18].forEach(y=>mesh(rbox(.6,.018,.02,.006),labD,0,y,.335,b));mesh(turn([[0,1.4],[.27,1.4],[.28,1.44],[.2,1.5],[0,1.52]],28),labM,0,0,0,b);mesh(turn([[0,.89],[.29,.89],[.28,.93],[0,.93]],28),labM,0,0,0,b);[-1,1].forEach(q=>mesh(cyl(.012,.012,.5,8),steelM,q*.265,1.16,0,b));mesh(turn([[0,1.28],[.008,1.28],[.03,1.34],[.03,1.41],[0,1.41]],14),steelM,0,0,0,b);bake(b);shade(pg,0,0,1.5)}mesh(new THREE.CylinderGeometry(.25,.25,.5,32,1,true),new THREE.MeshPhysicalMaterial({color:0xaef5ff,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false}),0,1.15,0,pg);const mh=mesh(heartGeo,liveMat,0,1.1,0,pg);mh.scale.setScalar(.15);anim.push(t=>mh.rotation.y=t*2)}
+  else if(k===1){[-.3,0,.3].forEach((dx,q)=>{mesh(cyl(.125,.125,.86,28),tankM,dx,.6,0,pg);mesh(tankCap,labM,dx,.14,0,pg);const top=mesh(tankCap,labM,dx,1.06,0,pg);top.rotation.x=Math.PI;mesh(tube([[dx,1.06,0],[dx,1.2,0],[dx,1.24,-.06],[dx,1.24,-.18]],.018,14,8),steelM,0,0,0,pg);for(let b=0;b<4;b++){const bb=mesh(new THREE.SphereGeometry(.035,8,6),new THREE.MeshBasicMaterial({color:hot('#c8ffc8',2)}),dx,.3,0,pg);anim.push(t=>bb.position.y=.2+((t*.4+b*.25+q*.13)%1)*.8)}});mesh(rbox(1.04,.12,.44,.035),labD,0,.08,0,pg);mesh(rbox(1.0,.06,.06,.02),steelM,0,1.24,-.2,pg);[-.48,.48].forEach(X=>mesh(cyl(.018,.018,1.12,10),steelM,X,.68,-.2,pg));shade(pg,0,0,1.6,1)}
+  else{{const b=new THREE.Group();pg.add(b);mesh(new THREE.TorusGeometry(.62,.075,14,48,Math.PI),labM,0,.12,0,b);mesh(new THREE.TorusGeometry(.545,.014,8,48,Math.PI),new THREE.MeshBasicMaterial({color:hot('#ffc857',1.8)}),0,.12,0,b);[-.62,.62].forEach(X=>mesh(rbox(.24,.14,.32,.035),labD,X,.07,0,b));mesh(rbox(1.0,.05,.3,.02),steelM,0,.06,0,b);mesh(turn([[0,.08],[.2,.08],[.18,.1],[.05,.12],[.05,.16],[.16,.18],[.16,.2],[0,.2]],24),labM,0,0,0,b);mesh(rbox(.2,.13,.02,.008),darkM,.62,.3,.1,b);bake(b);shade(pg,0,0,1.7,.9)}const sc=mesh(new THREE.PlaneGeometry(1.1,.03),new THREE.MeshBasicMaterial({color:hot('#ffc857',3),side:THREE.DoubleSide}),0,.3,0,pg);anim.push(t=>sc.position.y=.1+(Math.sin(t*2)*.5+.5)*.5);
+    const kh=mesh(kidneyGeo,liveMat,0,.4,0,pg);kh.scale.setScalar(.19)}
+  P.tag=tag(fj,x,2.55,z,j.who+' · '+j.n,'Click to meet','#c89aff',1.9);
+  P.g.traverse(m=>{if(m.isMesh){m.userData={tip:'Meet '+j.who+', '+j.n.toLowerCase(),fn:()=>meet(k)};clicks[4].push(m)}});return P});
+anim.push((t,dt)=>WK.forEach(P=>{if(P.wave>0){P.wave-=dt;P.arms[1].rotation.z=2.6+Math.sin(t*12)*.3}else P.arms[1].rotation.z+=(.08-P.arms[1].rotation.z)*Math.min(1,dt*4)}));
+function meet(k){const j=JOBS[k];met[k]=true;WK[k].wave=1.6;WK[k].tag.set(j.who+' · '+j.n,'met',j.col);tone(660,.12);setTimeout(()=>tone(880,.15),120);const all=met.every(Boolean);if(all)done(4);$('#act').innerHTML=actText(4);
+  openM(`<p class="kk">Job of 2050 · ${met.filter(Boolean).length} of 3 met</p>${ic(j.e,'lead')}<h2>${j.who}, ${j.n}</h2><p class="say">“${j.say}”</p>
+    <p><b>Skills you will need:</b></p><div class="skills">${j.skills.map(x=>`<div>${x}</div>`).join('')}</div>
+    ${all?'<button class="btn" id="up">Continue exploring</button>':'<button class="btn" data-close>Meet the next worker</button>'}`);
+  M.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeM);if(all)$('#up').onclick=()=>{closeM();goFloor(5)}}
+
+/* ---------- ROOFTOP ---------- */
+const f4=floors[5];roomShell(f4,0x5a3a14,0x1e1408,'#ffc857');
+{const L=new THREE.PointLight(0xffb070,1.4,20);L.position.set(0,5,0);f4.add(L);const L2=new THREE.PointLight(0xffffff,.2,12);L2.position.set(0,3,5);f4.add(L2)}
+const H=new THREE.Group();H.position.set(0,0,-1);f4.add(H);mesh(turn([[0,0],[1.5,0],[1.5,.07],[1.4,.12],[1.36,.24],[1.24,.3],[1.0,.32],[.95,.28],[0,.28]],64),std(0x5a626c,{metalness:.6,roughness:.35}),0,0,0,H);mesh(ringG(1.1,.025,64),new THREE.MeshBasicMaterial({color:hot('#ffc857',2)}),0,.33,0,H).rotation.x=Math.PI/2;shade(H,0,0,4.2);
+const big=mesh(heartGeo,liveMat,0,2,0,H);big.scale.setScalar(.9);anim.push(t=>{big.rotation.y=t*.5;big.scale.setScalar(.9*(1+.06*Math.max(0,Math.sin(t*6))))});
+H.traverse(o=>{if(o.isMesh){o.userData={tip:'See your journey',fn:()=>journey()};clicks[5].push(o)}});
+sprite('Click the heart','#ffc857',2,H,0,.7,1.4);
+function wallBoard(p,b,title,col,lines,yy){const t=ctex(900,640,(g,W,Hh)=>{g.fillStyle='rgba(23,16,16,.94)';g.beginPath();g.roundRect(0,0,W,Hh,28);g.fill();
+    g.fillStyle=col;fitFont(g,title,64,'"Instrument Sans",sans-serif',W-80);g.fillText(title,40,100);g.fillStyle='#fff';
+    const wrap=px=>{g.font=`600 ${px}px "Instrument Sans",sans-serif`;const rows=[];lines.forEach((l,k)=>{let row='';l.split(' ').forEach(w=>{if(row&&g.measureText(row+w).width>W-90){rows.push(row);row=''}row+=w+' '});rows.push(row);if(k<lines.length-1)rows.push('')});return rows};
+    let px=44,rows=wrap(px);while(px>22&&150+rows.length*px*1.3>Hh-20)rows=wrap(--px);   // shrink until every line fits on the board
+    rows.forEach((r,i)=>g.fillText(r,48,150+px+i*px*1.3))});
+  const m=mesh(new THREE.PlaneGeometry(6.6,4.7),tmat(t),Math.sin(b)*8.9,yy||(b===Math.PI?4.7:3.2),Math.cos(b)*8.9,p);m.rotation.y=b+Math.PI;return m}
+wallBoard(f4,Math.PI-1.05,'Optimistic','#7dd87a',['By 2050, organs will be printed from your own cells.','Nobody will have died on a waiting list.','New jobs will have been created.']);
+wallBoard(f4,Math.PI,'Our conclusion: balanced','#ffc857',['Printed organs could end waiting lists…','…but only if they are safe, tested for years, and fair for rich and poor.']);
+wallBoard(f4,Math.PI+1.05,'Pessimistic','#ff9a5a',['Only the rich will be able to pay.','Some people will want "upgrades", not healing.','Companies will want to sell your cells.']);
+
+/* ---------- ZONE 2 · the bloodstream: the Cell Diver ---------- */
+const f6=floors[6];roomShell(f6,0x6a1020,0x2a0810,'#ff3b4e');
+{const L=new THREE.PointLight(0xff5060,1.4,18);L.position.set(0,5,0);f6.add(L);const L2=new THREE.PointLight(0x9ff5ff,.6,10);L2.position.set(0,3,4);f6.add(L2)}
+const artery=mesh(new THREE.TorusGeometry(6,1.1,20,64,Math.PI),fleshMat(0xff8090,4,1,THREE.FrontSide),0,0,-2,f6);
+const rbcG=(()=>{const g=turn([[0,-.1],[.1,-.12],[.2,-.24],[.29,-.3],[.36,-.24],[.4,0],[.36,.24],[.29,.3],[.2,.24],[.1,.12],[0,.1]],36);g.rotateX(Math.PI/2);return g})()   /* dented disc, scaled flat where it is used */,rbcM=std(0xd8283c,{emissive:0x5a0010,emissiveIntensity:.6,roughness:.35}),flow=[];
+for(let k=0;k<26;k++){const c=mesh(rbcG,rbcM,0,0,0,f6);c.scale.set(1,1,.4);flow.push({c,a:k/26*Math.PI,o:Math.random()*6})}
+anim.push(t=>flow.forEach(f=>{const a=(f.a+t*.25)%Math.PI;f.c.position.set(Math.cos(a)*6+Math.sin(f.o)*.4,Math.sin(a)*6,-2+Math.cos(f.o)*.4);f.c.rotation.set(t+f.o,t*.7,0)}));
+const pod=new THREE.Group();pod.position.set(0,.2,1);f6.add(pod);
+const podM=std(0xd9dfe0,{metalness:.35,roughness:.35}),podR=std(0xc4242c,{metalness:.3,roughness:.35}),screw=new THREE.Group();
+{const b=new THREE.Group();pod.add(b);const hullR=[[2.02,.12,.12],[1.95,.4,.4],[1.6,.72,.72],[1.1,.88,.88],[.4,.93,.93],[-.5,.92,.92],[-1.1,.8,.8],[-1.6,.52,.52],[-1.9,.26,.26],[-1.98,.2,.2]],hull=mesh(loft(hullR,44,5),podM,0,1,0,b);hull.rotation.x=Math.PI/2;const rz=z=>{for(let k=0;k<=80;k++){const r=ringAt(hullR,k/80);if(r[0]<=z)return r[1]}return .2};
+  [1.42,.75,-.85].forEach(z=>{mesh(new THREE.TorusGeometry(rz(z)+.004,.022,8,56),labD,0,1,z,b);for(let k=0;k<20;k++){const a=k/20*Math.PI*2,r=rz(z-.08)+.004;mesh(ball(.016,8,6),steelM,Math.sin(a)*r,1+Math.cos(a)*r,z-.08,b)}});mesh(new THREE.CylinderGeometry(rz(-.55)+.008,rz(-.7)+.012,.16,48,1,true),podR,0,1,-.62,b).rotation.x=Math.PI/2;
+  [-1,1].forEach(q=>{[.36,-.2].forEach(z=>{const p=new THREE.Group();mesh(new THREE.TorusGeometry(.19,.04,12,32),steelM,q*.92,1.02,z,b).rotation.y=Math.PI/2;mesh(cyl(.18,.18,.03,28),std(0x0d2a34,{roughness:.05,metalness:.6,envMapIntensity:1.2}),q*.915,1.02,z,b).rotation.z=Math.PI/2;for(let k=0;k<8;k++)mesh(ball(.013,6,5),labD,q*.955,1.02+Math.cos(k*.785)*.19,z+Math.sin(k*.785)*.19,b)});
+    mesh(tube([[q*.5,.35,1.1],[q*.62,.12,1.0],[q*.64,.05,.6],[q*.64,.05,-.7],[q*.62,.1,-1.1],[q*.5,.38,-1.15]],.05,44,12),labD,0,0,0,b);mesh(turn([[0,0],[.1,0],[.15,.05],[.16,.16],[.13,.16],[.1,.1],[0,.1]],24),steelM,q*.56,.7,1.66,b).rotation.x=Math.PI/2;
+    mesh(tube([[q*.6,.5,1.35],[q*.8,.3,1.7],[q*.62,.28,2.15],[q*.42,.34,2.35]],[.045,.028],26,10),labD,0,0,0,b);[-.07,.07].forEach(y=>mesh(tube([[q*.42,.34,2.35],[q*.34,.34+y,2.45],[q*.24,.34+y*.4,2.55]],[.02,.01],10,8),steelM,0,0,0,b));mesh(ball(.055,14,10),steelM,q*.8,.3,1.7,b);
+    const fin=mesh(loft([[.62,.02,.14,0,-.14],[.4,.035,.26,0,-.08],[0,.05,.34]],16),podR,q*.62,1,-1.35,b);fin.rotation.z=-q*Math.PI/2});
+  mesh(loft([[.75,.02,.14,0,-.2],[.4,.035,.26,0,-.1],[0,.05,.36]],16),podR,0,1.55,-1.3,b);mesh(new THREE.TorusGeometry(.42,.05,12,40),podR,0,1,-2.12,b);[0,1,2,3].forEach(k=>{const a=k*Math.PI/2+.78;mesh(tube([[Math.sin(a)*.2,1+Math.cos(a)*.2,-1.86],[Math.sin(a)*.42,1+Math.cos(a)*.42,-2.1]],.022,6,8),labD,0,0,0,b)});
+  mesh(new THREE.TorusGeometry(.755,.05,10,56),steelM,0,1.62,0,b).rotation.x=Math.PI/2;[0,Math.PI/2].forEach(r=>mesh(new THREE.TorusGeometry(.757,.018,8,40,Math.PI),steelM,0,1.62,0,b).rotation.y=r);mesh(turn([[0,2.34],[.1,2.34],[.12,2.38],[.1,2.42],[0,2.42]],20),steelM,0,0,0,b);
+  mesh(rbox(.4,.4,.1,.04),std(0x2a3a44,{roughness:.8}),0,1.78,-.25,b).rotation.x=-.15;mesh(rbox(.5,.16,.14,.04),labD,0,1.7,.4,b).rotation.x=-.5;mesh(ringG(.1,.014,24),darkM,0,1.82,.26,b).rotation.x=-.5;bake(b);
+  mesh(turn([[0,-.1],[.05,-.08],[.07,0],[.07,.1],[0,.12]],18),steelM,0,0,0,screw).rotation.x=Math.PI/2;for(let k=0;k<4;k++){const h=new THREE.Group();mesh(loft([[.36,.05,.008,.02],[.24,.085,.012,.015],[.1,.05,.014],[.04,.025,.016]],14),steelM,0,0,0,h).rotation.y=.6;h.rotation.z=k*Math.PI/2;h.updateMatrix();h.children[0].updateMatrix();h.children[0].applyMatrix4(h.matrix);screw.add(h.children[0])}bake(screw);screw.position.set(0,1,-2.12);pod.add(screw);anim.push((t,dt)=>screw.rotation.z+=dt*5);shade(f6,0,1,3,5.4)}
+[-1,1].forEach(q=>mesh(cyl(.1,.1,.02,24),new THREE.MeshBasicMaterial({color:hot('#fff0c8',2.4)}),q*.56,.7,1.8,pod).rotation.x=Math.PI/2);
+mesh(new THREE.SphereGeometry(.75,40,20,0,Math.PI*2,0,Math.PI/2),new THREE.MeshPhysicalMaterial({color:0x9ff5ff,transparent:true,opacity:.35,roughness:0,transmission:.5}),0,1.6,0,pod);
+mesh(new THREE.TorusGeometry(.945,.022,8,56),new THREE.MeshBasicMaterial({color:hot('#3ee6c8',2.2)}),0,1,.1,pod);
+pod.traverse(o=>{if(o.isMesh){o.userData={tip:'Climb into the Cell Diver',fn:()=>rideIntro()};clicks[6].push(o)}});
+tag(f6,0,3.15,1,'Cell Diver','Click to ride','#ff3b4e',2);anim.push(t=>pod.position.y=.2+Math.sin(t*2)*.08);
+
+/* the ride: a separate scene, inspired by the bloodstream game in Catch It Early */
+const T=new THREE.Scene(),tc=new THREE.PerspectiveCamera(72,1,.1,140);T.background=new THREE.Color(0x14020a);T.fog=new THREE.FogExp2(0x1a030b,.03);
+T.add(new THREE.AmbientLight(0xffd8de,.6));{const l=new THREE.PointLight(0xfff0f2,2.2,40);l.position.set(0,2,2);T.add(l)}
+const vein=flesh.clone();vein.needsUpdate=true;vein.repeat.set(3,8);
+const vtube=new THREE.Mesh(new THREE.CylinderGeometry(6,6,260,48,1,true),new THREE.MeshBasicMaterial({map:vein,side:THREE.BackSide,color:0x5a1420}));vtube.rotation.x=Math.PI/2;vtube.position.z=-110;T.add(vtube);
+const trings=[];for(let i=0;i<12;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(5.6,.08,6,64),metal);r.position.z=-i*12;T.add(r);trings.push(r)}
+const reticle=new THREE.Group();T.add(reticle);[[.75,.07],[.25,.04]].forEach(([r,w])=>reticle.add(new THREE.Mesh(new THREE.TorusGeometry(r,w,8,40),new THREE.MeshBasicMaterial({color:hot('#3ee6c8',3)}))));
+const stemG=(()=>{const g=ball(.5,36,26),p=g.attributes.position,C=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=Math.sin(x*17+y*5)*Math.sin(y*19+z*7)*Math.sin(z*15+x*3);p.setXYZ(i,x*(1+.12*n),y*(1+.12*n),z*(1+.12*n));C.push(.62+.5*n,.5+.5*n,.3+.4*n)}g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.computeVertexNormals();return g})(),stemM=std(0xf0960c,{vertexColors:true,emissive:0xc06a00,emissiveIntensity:1,roughness:.35}),haloG=new THREE.TorusGeometry(.75,.05,6,32),haloM=new THREE.MeshBasicMaterial({color:hot('#3ee6c8',2.4)});
+const germM=std(0x3f9a14,{emissive:0x2a7a04,emissiveIntensity:.8,roughness:.4});
+// a virus: bumpy core with knobbed spikes spread evenly around it
+const germG=(()=>{const L=[[(()=>{const g=ball(.46,30,22),p=g.attributes.position;for(let i=0;i<p.count;i++){const n=1+.05*Math.sin(p.getX(i)*28)*Math.sin(p.getY(i)*28)*Math.sin(p.getZ(i)*28);p.setXYZ(i,p.getX(i)*n,p.getY(i)*n,p.getZ(i)*n)}g.computeVertexNormals();return g})()]],s=turn([[.05,0],[.026,.06],[.022,.2],[.03,.22],[.07,.26],[.075,.3],[.05,.34],[0,.35]],10);for(let k=0;k<26;k++){const y=1-(k+.5)/13,a=k*2.39996,r=Math.sqrt(1-y*y),d=V3(Math.cos(a)*r,y,Math.sin(a)*r);L.push([s,null,new THREE.Matrix4().compose(d.clone().multiplyScalar(.43),new THREE.Quaternion().setFromUnitVectors(V3(0,1,0),d),V3(1,1,1))])}return fuse(L)})();
+let mode='walk',aim={x:0,y:0},rcells=[],sparks=[];const ride={best:0,on:false};
+function flash(c){const f=$('#flash');f.style.transition='none';f.style.background=c;f.style.opacity=1;requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity=0})}
+function burst(p,c){const n=40,pos=new Float32Array(n*3),v=[];for(let i=0;i<n;i++){pos.set([p.x,p.y,p.z],i*3);v.push(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(6))}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));const m=new THREE.Points(g,new THREE.PointsMaterial({color:c,size:.14,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));T.add(m);sparks.push({m,v,life:.7})}
+function rideIntro(){openM(`<p class="kk">Zone 2 · the Cell Diver</p><h2>Ride your own bloodstream</h2><div class="chips"><div>${ic('target')}Steer into the glowing stem cells: they are your cells, needed to print an organ.</div><div>${ic('bug')}Avoid the green germs.</div><div>${ic('mouse')}Move the mouse, or use W A S D / arrows.</div><div>${ic('timer')}Catch 10 cells in 30 seconds.</div></div><button class="btn" id="go">Dive in</button>`);$('#go').onclick=startRide}
+function startRide(){closeM();mode='ride';document.body.classList.add('riding');rp.scene=T;rp.camera=tc;tc.aspect=cam.aspect;tc.updateProjectionMatrix();rcells.forEach(c=>T.remove(c.m));rcells=[];aim={x:0,y:0};
+  Object.assign(ride,{on:true,t:0,sp:0,ca:0,ge:0,px:0,py:0});tone(300,.6,.06,'sawtooth')}
+function rideTick(dt,tt){const r=ride;r.t+=dt;r.sp-=dt;const speed=15+r.t*.4;
+  vein.offset.y-=speed*dt/32;trings.forEach(q=>{q.position.z+=speed*dt;if(q.position.z>4)q.position.z-=144});
+  const kx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),ky=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0);
+  aim.x=Math.max(-1,Math.min(1,aim.x+kx*dt*1.8));aim.y=Math.max(-1,Math.min(1,aim.y+ky*dt*1.8));
+  r.px+=(aim.x*3.4-r.px)*Math.min(1,dt*9);r.py+=(-aim.y*2.4-r.py)*Math.min(1,dt*9);reticle.position.set(r.px,r.py,-5);reticle.rotation.z+=dt*2;tc.position.set(r.px*.25,r.py*.25,0);tc.rotation.z=-r.px*.04;
+  if(r.sp<=0&&r.t<30){r.sp=Math.max(.34,.6-r.t*.008);const kind=Math.random()<.5?'stem':Math.random()<.6?'germ':'rbc';let m;
+    if(kind==='stem'){m=new THREE.Group();m.add(new THREE.Mesh(stemG,stemM),new THREE.Mesh(haloG,haloM))}
+    else if(kind==='germ'){m=new THREE.Group();m.add(new THREE.Mesh(germG,germM))}else{m=new THREE.Mesh(rbcG,rbcM);m.scale.set(1.5,1.5,.6)}
+    const a=Math.random()*6.28,d=Math.sqrt(Math.random());m.position.set(Math.cos(a)*d*3.4,Math.sin(a)*d*2.4,-95);T.add(m);rcells.push({m,kind,spin:(Math.random()-.5)*3})}
+  rcells=rcells.filter(c=>{const z0=c.m.position.z;c.m.position.z+=speed*dt;c.m.rotation.x+=c.spin*dt;c.m.rotation.y+=dt;
+    if(z0<-5&&c.m.position.z>=-5&&c.kind!=='rbc'&&Math.hypot(c.m.position.x-r.px,c.m.position.y-r.py)<1.1){T.remove(c.m);
+      if(c.kind==='stem'){r.ca++;burst(c.m.position,0xffe08a);tone(880+r.ca*20,.08);flash('rgba(255,224,138,.35)')}else{r.ge++;r.ca=Math.max(0,r.ca-1);burst(c.m.position,0x9cff3c);tone(140,.25,.05,'square');flash('rgba(120,255,80,.45)')}return false}
+    if(c.m.position.z>3){T.remove(c.m);return false}return true});
+  $('#rt').textContent=Math.max(0,Math.ceil(30-r.t));$('#rc').textContent=r.ca;$('#rg').textContent=r.ge;
+  sparks=sparks.filter(p=>{p.life-=dt;const a=p.m.geometry.attributes.position;for(let i=0;i<p.v.length;i++){a.array[i*3]+=p.v[i].x*dt;a.array[i*3+1]+=p.v[i].y*dt;a.array[i*3+2]+=p.v[i].z*dt}a.needsUpdate=true;p.m.material.opacity=p.life/.7;if(p.life<=0){T.remove(p.m);return false}return true});
+  if(r.t>=30&&!rcells.length)endRide()}
+function endRide(){ride.on=false;mode='walk';document.body.classList.remove('riding');rp.scene=S;rp.camera=cam;ride.best=Math.max(ride.best,ride.ca);const ok=ride.ca>=10;
+  if(ok){done(6);$('#act').innerHTML=actText(6)}
+  openM(ok?`<p class="kk">Zone 2 · your own cells</p><h2>${ride.ca} stem cells collected</h2><div class="chips"><div>${ic('test-tubes')}In a 2050 cell farm, they will be grown into billions of cells.</div><div>${ic('printer')}Then the bioprinter will print them into a new organ.</div><div>${ic('dna')}They are your cells, so your body will not reject the organ.</div></div><button class="btn alt" id="again">Ride again</button> <button class="btn" id="up">Continue exploring</button>`
+    :`<p class="kk">Zone 2 · your own cells</p><h2>Only ${ride.ca} of 10 cells</h2><p>The printer needs at least 10 of your own stem cells. Steer into the glowing gold cells, and keep away from the green germs.</p><button class="btn" id="again">Try again</button>`);
+  $('#again').onclick=startRide;if(ok)$('#up').onclick=()=>goFloor(1)}
+
+/* ---------- THE BODY PARK: a cavern inside the body, pavilions to find, paths and landmarks ---------- */
+const W=new THREE.Group();S.add(W);S.background=new THREE.Color(0x4a1a28);S.fog=new THREE.Fog(0x4a1a28,45,150);W.add(new THREE.HemisphereLight(0xffc0c8,0x402030,.4));
+mesh(new THREE.CircleGeometry(78,64),fleshMat(0x5a2030,26,26,THREE.FrontSide),0,0,0,W).rotation.x=-Math.PI/2;
+mesh(new THREE.SphereGeometry(78,48,16,0,Math.PI*2,0,Math.PI/2),fleshMat(0x6a2232,14,3),0,0,0,W).scale.y=.3;
+// pavilions: [x, z, door direction]; doors do not all face the plaza, so some must be walked around
+const LAY={0:[0,24],6:[-38,30],1:[-46,-14],2:[-12,-44],3:[30,-40],4:[50,0],5:[36,40]};for(const k in LAY)LAY[k][2]=Math.atan2(-LAY[k][0],-LAY[k][1]);   // every door faces the plaza, so its path runs straight in
+const CLUE={0:'right behind the machine heart',6:'behind the giant breathing lungs',1:'deep in the forest of glowing neurons',2:'at the end of the rib-cage arches',3:'behind the pipe factory',4:'past the bone tower',5:'under the blood-cell Ferris wheel'};
+const ZONES=ORDER.map((i,j)=>{const [cx,cz,a]=LAY[i];return {i,j,cx,cz,a,open:j===0,found:j===0,lights:[]}});
+const plate=new THREE.Shape();plate.moveTo(-2.5,0);plate.lineTo(2.5,0);plate.lineTo(2.5,4.6);plate.lineTo(-2.5,4.6);plate.closePath();{const hole=new THREE.Path();hole.absarc(0,2.2,2.15,0,Math.PI*2,true);plate.holes.push(hole)}
+const valveTex=ctex(256,256,(g,w,h)=>{g.fillStyle='#b03a50';g.fillRect(0,0,w,h);g.strokeStyle='#5a0a1a';g.lineWidth=6;for(let k=0;k<12;k++){g.beginPath();g.moveTo(w/2,h/2);g.quadraticCurveTo(w/2+Math.cos(k*.52+.4)*90,h/2+Math.sin(k*.52+.4)*90,w/2+Math.cos(k*.52)*128,h/2+Math.sin(k*.52)*128);g.stroke()}});
+ZONES.forEach(Z=>{const g=floors[Z.i];g.position.set(Z.cx,0,Z.cz);g.rotation.y=Z.a;g.traverse(o=>{if(o.isLight)Z.lights.push(o)});
+  mesh(new THREE.ShapeGeometry(plate,32),std(0x5a6168,{metalness:.85,roughness:.35,side:THREE.DoubleSide}),0,0,10.05,g);
+  Z.ring=mesh(new THREE.TorusGeometry(2.3,.22,12,48),std(0x6a737a,{metalness:.9,roughness:.3}),0,2.2,10.15,g);
+  Z.mem=mesh(new THREE.CircleGeometry(2.25,40),std(0x9a2a3e,{map:valveTex,side:THREE.DoubleSide}),0,2.2,10.2,g);
+  Z.mem.visible=!Z.open;Z.mem.userData={tip:'Locked valve',fn:()=>msg(`${FL[Z.i].t} is locked. Finish ${FL[ORDER[Z.j-1]].t} first.`)};
+  const F=FL[Z.i],numTex=ctex(512,512,(c,w,h)=>{c.clearRect(0,0,w,h);c.fillStyle='rgba(23,16,16,.9)';c.beginPath();c.arc(w/2,200,180,0,7);c.fill();c.strokeStyle=F.col;c.lineWidth=16;c.stroke();c.fillStyle=F.col;c.textAlign='center';c.font='600 230px "Instrument Sans",sans-serif';c.fillText(F.n,w/2,280);const words=F.t.split(' '),l2=words.length>2?[words.slice(0,-2).join(' '),words.slice(-2).join(' ')]:[words.join(' ')];c.lineJoin='round';
+   l2.forEach((L,q)=>{fitFont(c,L,66,'"Instrument Sans",sans-serif',w-30);const y=l2.length>1?428+q*66:462;c.strokeStyle='#000';c.lineWidth=12;c.strokeText(L,w/2,y);c.fillStyle='#fff';c.fillText(L,w/2,y)})});
+  const sg=new THREE.Group();sg.position.set(Z.cx,0,Z.cz);sg.rotation.y=Z.a;W.add(sg);   // in the park, not the room, so it stays visible from far away
+  [[10.35,Math.PI/2],[-10.35,-Math.PI/2]].forEach(([x,ry])=>mesh(new THREE.PlaneGeometry(6,6),new THREE.MeshBasicMaterial({map:numTex,transparent:true,fog:false,toneMapped:false,depthWrite:false}),x,4,0,sg).rotation.y=ry);   // fog:false so the number is seen from far away
+  mesh(new THREE.PlaneGeometry(6,6),new THREE.MeshBasicMaterial({map:numTex,transparent:true,fog:false,toneMapped:false,depthWrite:false}),0,4,-10.35,sg).rotation.y=Math.PI;
+  if(Z.i!==5)wallBoard(g,Z.i===6?Math.PI:Z.i===2?Math.PI+.75:Math.PI-.75,F.n+' · '+F.t,F.col,[LINES['f'+Z.i]],5.1);
+  Z.sign=tag(g,0,8.3,10.7,`${FL[Z.i].n} · ${FL[Z.i].t}`,Z.open?'Open':'Locked',Z.open?FL[Z.i].col:'#888888',6.5)});
+const doorClicks=ZONES.filter(Z=>!Z.open).map(Z=>Z.mem);
+// the plaza and its machine heart
+mesh(new THREE.CircleGeometry(9,64),std(0x2a1c22,{metalness:.3,roughness:.7}),0,.02,0,W).rotation.x=-Math.PI/2;mesh(new THREE.TorusGeometry(9,.1,8,96),new THREE.MeshBasicMaterial({color:hot('#ff3b4e',2.4)}),0,.06,0,W).rotation.x=Math.PI/2;
+const MH=new THREE.Group();W.add(MH);{const b=new THREE.Group();MH.add(b);mesh(turn([[0,0],[3.2,0],[3.2,.1],[3.05,.16],[3,.36],[2.86,.44],[2.8,.58],[2.5,.62],[2.4,.56],[0,.56]],72),std(0x59626c,{metalness:.7,roughness:.5}),0,0,0,b);for(let k=0;k<24;k++){const a=k/24*Math.PI*2;mesh(cyl(.05,.05,.05,6),steelM,Math.sin(a)*3.12,.13,Math.cos(a)*3.12,b);if(k%2)mesh(rbox(.42,.14,.04,.015),darkM,Math.sin(a)*3.0,.27,Math.cos(a)*3.0,b).rotation.y=a}bake(b);shade(W,0,0,9,9,.035)}mesh(new THREE.TorusGeometry(2.8,.08,8,64),new THREE.MeshBasicMaterial({color:hot('#ff3b4e',2.6)}),0,.62,0,MH).rotation.x=Math.PI/2;
+const mh=mesh(heartGeo,liveMat,0,3.6,0,MH);mh.scale.setScalar(2.2);mh.rotation.y=Math.PI;   // front toward the entrance
+for(let k=0;k<6;k++){const a=k/6*Math.PI*2,p=mesh(new THREE.CylinderGeometry(.22,.22,4,24),metal,Math.sin(a)*1.75,8,Math.cos(a)*1.75,MH);p.rotation.set(Math.cos(a)*.35,0,-Math.sin(a)*.35);
+  mesh(tube([[Math.sin(a)*1.08,6.15,Math.cos(a)*1.08],[Math.sin(a)*.95,5.8,Math.cos(a)*.95],[Math.sin(a)*.6,5.5,Math.cos(a)*.6],[Math.sin(a)*.4,5,Math.cos(a)*.4]],[.1,.07],20,12),darkM,0,0,0,MH);mesh(turn([[.1,-.12],[.27,-.06],[.27,.1],[.22,.14]],24),steelM,Math.sin(a)*1.07,6.12,Math.cos(a)*1.07,MH).rotation.copy(p.rotation);
+  [6.6,7.8,9].forEach(y=>mesh(new THREE.TorusGeometry(.28,.06,6,16),new THREE.MeshBasicMaterial({color:hot('#3ee6c8',2.4)}),Math.sin(a)*(1.4+(y-7)*.35),y,Math.cos(a)*(1.4+(y-7)*.35),MH).rotation.x=Math.PI/2)}
+sprite('The Body Park','#ffc857',7,MH,0,11,0);
+{const L=new THREE.PointLight(0xff6070,1.6,70);L.position.set(0,9,0);W.add(L);anim.push(t=>{const b=Math.max(0,Math.sin(t*5))**6;L.intensity=1+b*.8;mh.scale.setScalar(2.2*(1+.05*b))})}
+// paths: glowing walkways with lamps, from the plaza to every pavilion and landmark
+const LAMPS=[],PATHS=[],pathM=std(0xc88a8a,{roughness:.7,emissive:0x2a0a10,side:THREE.DoubleSide}),lampM=new THREE.MeshBasicMaterial({color:hot('#3ee6c8',2.6)});
+function walkway(tx,tz,w,zone,bend){const l=Math.hypot(tx,tz),sx=tx/l*8.6,sz=tz/l*8.6,mx=(sx+tx)/2-tz/l*bend,mz=(sz+tz)/2+tx/l*bend;
+  const c=new THREE.CatmullRomCurve3([[sx,sz],[mx,mz],[tx,tz]].map(p=>new THREE.Vector3(p[0],.05,p[1]))),N=Math.max(8,Math.round(c.getLength()/1.2)),pts=c.getSpacedPoints(N),pos=[],idx=[];
+  pts.forEach((p,i)=>{const q=pts[Math.min(i+1,N)],o=pts[Math.max(i-1,0)],dx=q.x-o.x,dz=q.z-o.z,d=Math.hypot(dx,dz)||1;pos.push(p.x-dz/d*w/2,.05,p.z+dx/d*w/2,p.x+dz/d*w/2,.05,p.z-dx/d*w/2);if(i<N)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+    if(i%6===3){const sd=(i/6|0)%2?1:-1,lx=p.x-dz/d*(w/2+.4)*sd,lz=p.z+dx/d*(w/2+.4)*sd;LAMPS.push([lx,lz])}});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();W.add(new THREE.Mesh(g,pathM));PATHS.push({pts,zone});return {c,pts}}
+const walks={};ZONES.forEach(Z=>walks[Z.i]=walkway(Z.cx+Math.sin(Z.a)*12.5,Z.cz+Math.cos(Z.a)*12.5,2.6,Z,0));
+// landmarks (also used in the clues)
+const PARKOBS=[];
+{const lung=new THREE.Group();lung.position.set(-28,0,12);lung.rotation.y=.5;W.add(lung);
+  const lobes=[-1,1].map(q=>{const m=mesh(lungGeo(q),organMat,q*1.45,3.3,0,lung);m.scale.set(1.7,2.6,1.5);return m});
+  mesh(fuse(airwayParts(7.8,5.5,[-1,1].map(q=>[[0,5.6,0],[q*.45,5.05,.05],[q*.85,4.6,.05],[q*1.3,4.1,0]]))),organMat,0,0,0,lung);shade(lung,0,0,8,5.5,.04);
+  anim.push(t=>{const k=1+.06*Math.sin(t*1.3);lobes.forEach(m=>m.scale.set(1.7*k,2.6*(1+.03*Math.sin(t*1.3)),1.5*k))});sprite('Lung garden','#ff8aa0',6,lung,0,9.6,0);walkway(-28,12,2,null,4);PARKOBS.push([-28,12,4.8])}
+// a neuron standing up: roots, a trunk wrapped in sheaths, the cell body and forked branches
+const neuronM=std(0x4f9fd0,{vertexColors:true,emissive:0x0e3a5c,emissiveIntensity:.9,roughness:.45}),nodeM=new THREE.MeshBasicMaterial({color:hot('#c8f4ff',2.5)});
+const neuronG=(()=>{const L=[],w=lin('#ffffff'),d=lin('#a8b8ff'),T=(p,r)=>L.push([tube(p,r,p.length*5,9),w]);T([[0,.2,0],[.05,1.6,0],[-.04,3,.03],[0,4.1,0]],[.12,.13]);
+  for(let k=0;k<4;k++)L.push([loft([[.34,.1,.1],[.28,.2,.2],[0,.235,.235],[-.28,.2,.2],[-.34,.1,.1]],20),d,at([.01,.05,.02,-.03][k],.85+k*.76,.01)]);
+  for(let k=0;k<7;k++){const a=k/7*Math.PI*2+.3,s=Math.sin(a),c=Math.cos(a);T([[0,.45,0],[s*.35,.22,c*.35],[s*.8,.08,c*.8],[s*(1.05+k%2*.3),.03,c*(1.05+k%2*.3)]],[.1,.025]);L.push([ball(.07,12,8),d,at(s*(1.05+k%2*.3),.05,c*(1.05+k%2*.3))])}
+  L.push([(()=>{const g=ball(.46,34,24),p=g.attributes.position;for(let i=0;i<p.count;i++){const n=1+.09*Math.sin(p.getX(i)*11)*Math.sin(p.getY(i)*9+1)*Math.sin(p.getZ(i)*11+2);p.setXYZ(i,p.getX(i)*n,p.getY(i)*n*.95,p.getZ(i)*n)}g.computeVertexNormals();return g})(),w,at(0,4.35,0)]);
+  for(let b=0;b<6;b++){const a=b/6*Math.PI*2,s=Math.sin(a),c=Math.cos(a),e=[s*1.6,5.4,c*1.6],p=(r,y,o)=>[Math.sin(a+o)*r,y,Math.cos(a+o)*r];T([[s*.2,4.45,c*.2],p(.6,4.75,.08),p(1.15,4.95,-.06),e],[.17,.045]);T([p(.6,4.75,.08),p(.95,5.35,.3),p(1.05,5.9,.42)],[.075,.02]);T([p(1.15,4.95,-.06),p(1.7,4.85,-.22),p(2.05,5.05,-.3)],[.06,.016]);T([p(.95,5.35,.3),p(1.3,5.6,.5),p(1.5,5.95,.55)],[.04,.012]);T([p(1.7,4.85,-.22),p(1.95,4.6,-.12)],[.035,.012])}
+  T([[0,4.6,0],[.1,5.2,.08],[-.02,5.9,0],[.1,6.4,-.05]],[.17,.03]);T([[.05,5.4,.05],[-.3,5.9,.2],[-.4,6.3,.25]],[.07,.02]);return fuse(L)})();
+[[-32,-6],[-30,-17],[-37,-25],[-25,-3]].forEach(([x,z],k)=>{const tr=new THREE.Group();tr.position.set(x,0,z);W.add(tr);mesh(neuronG,neuronM,0,0,0,tr);shade(tr,0,0,3.4,3.4,.03);const nodes=[];for(let b=0;b<6;b++){const a=b/6*Math.PI*2;nodes.push(mesh(ball(.13,16,12),nodeM,Math.sin(a)*1.6,5.4,Math.cos(a)*1.6,tr))}
+  anim.push(t=>nodes.forEach((n,q)=>n.visible=Math.sin(t*3+q+k*2)>-.4));PARKOBS.push([x,z,.6])});
+sprite('Neuron forest','#7fd8ff',6,W,-31,8,-13);walkway(-30,-10,2,null,-5);
+// bones: one vertebra used for the tower and on top of every rib arch
+const boneM=std(0xffffff,{vertexColors:true,roughness:.6,metalness:0}),boneC=lin('#e6d8bc'),boneD=lin('#bfa884');
+const vertebra=()=>{const L=[[turn([[0,-.45],[.95,-.45],[1.06,-.41],[1.05,-.33],[.88,-.16],[.83,0],[.88,.16],[1.05,.33],[1.06,.41],[.95,.45],[0,.45]],44),boneC]],T=(p,r)=>L.push([tube(p,r,p.length*7,14),boneC]);
+  [-1,1].forEach(q=>{T([[q*.5,.05,-.6],[q*.6,.08,-1.05],[q*.45,.08,-1.4],[0,.05,-1.55]],[.2,.17]);T([[q*.5,.08,-1.2],[q*1,.16,-1.4],[q*1.45,.22,-1.5]],t=>.17-.07*t+.07*bell(t,1,.18));T([[q*.52,-.42,-1.2],[q*.56,.1,-1.2],[q*.5,.5,-1.16]],.13);L.push([ball(.1,12,8),boneD,at(q*.78,.02,.42)])});
+  T([[0,.05,-1.5],[0,-.1,-1.95],[0,-.38,-2.35]],t=>.19-.05*t+.05*bell(t,1,.15));return L},vertG=fuse(vertebra());
+const ribG=(()=>{const L=[],pts=[];for(let k=0;k<=14;k++){const a=k/14*Math.PI;pts.push([Math.cos(a)*2.6,Math.sin(a)*2.75,.18*Math.sin(a*2)])}L.push([tube(pts,t=>.13+.075*Math.abs(Math.sin(t*Math.PI*1))+.05*bell(t,.5,.05),64,14),boneC]);
+  [-1,1].forEach(q=>L.push([loft([[.42,.12,.12],[.36,.2,.2],[.1,.24,.24],[-.04,.27,.27]],18),boneD,at(q*2.6,.02,0)]));L.push([vertG,null,at(0,3.02,.1,0,0,0,.36)]);return fuse(L)})();
+{const pts=walks[2].pts;for(let i=Math.round(pts.length*.25);i<pts.length*.85;i+=3){const p=pts[i],q=pts[i+1]||p,rib=mesh(ribG,boneM,p.x,0,p.z,W);rib.rotation.y=Math.atan2(q.x-p.x,q.z-p.z)}}
+{const pf=new THREE.Group(),pipeM=std(0x8c979e,{metalness:.8,roughness:.32,envMapIntensity:.9});pf.position.set(12,0,-26);W.add(pf);[[-1.6,0],[1.6,0],[0,1.8]].forEach(([x,z])=>{mesh(turn([[0,0],[1.2,0],[1.2,.12],[1.12,.18],[1.08,.3],[1.08,1.3],[1.13,1.34],[1.13,1.44],[1.08,1.48],[1.08,2.7],[1.13,2.74],[1.13,2.84],[1.08,2.88],[1.08,3.7],[1.0,3.95],[.75,4.2],[.4,4.32],[.24,4.34],[.24,4.5],[.32,4.52],[.32,4.6],[0,4.62]],48),pipeM,x,0,z,pf);for(let k=0;k<18;k++){const a=k/18*Math.PI*2;[1.39,2.79].forEach(y=>mesh(ball(.028,8,6),steelM,x+Math.sin(a)*1.135,y,z+Math.cos(a)*1.135,pf))}
+    mesh(cyl(.2,.2,.07,28),whiteM,x,2.3,z+1.1,pf).rotation.x=Math.PI/2;mesh(ringG(.2,.03,28),steelM,x,2.3,z+1.13,pf);mesh(rbox(.02,.15,.02,.005),std(0xc4242c),x+.03,2.33,z+1.15,pf).rotation.z=-.6;
+    [[.0,.85]].forEach(([dx,y])=>{mesh(cyl(.05,.05,.35,12),steelM,x,y,z+1.2,pf).rotation.x=Math.PI/2;mesh(new THREE.TorusGeometry(.24,.032,10,32),std(0xc4242c,{roughness:.4}),x,y,z+1.38,pf);[0,1,2].forEach(k=>mesh(cyl(.018,.018,.46,8),std(0xc4242c),x,y,z+1.38,pf).rotation.z=k*Math.PI/3)});mesh(new THREE.TorusGeometry(1.12,.06,6,32),lampM,x,3.2,z,pf).rotation.x=Math.PI/2});
+  [[0,3.6,0,3.2,0],[.8,2.6,.9,2.4,1]].forEach(([x,y,z,l,r])=>{const p=mesh(new THREE.CylinderGeometry(.22,.22,l,24),pipeM,x,y,z,pf);p.rotation.z=Math.PI/2;p.rotation.y=r});
+  [[[-1.6,4.55,0],[-1.6,5.2,0],[-1.3,5.5,0],[-.3,5.5,.6],[0,5.2,1.8],[0,4.55,1.8]],[[1.6,4.55,0],[1.6,5,0],[1.8,5.25,-.3],[2.4,5.2,-1],[2.5,4.6,-1.2],[2.5,0,-1.2]],[[-2.6,.6,.2],[-3.1,.6,.3],[-3.3,.9,.3],[-3.3,2.6,.3],[-3.1,2.9,.3],[-2.6,2.9,.2]]].forEach(p=>{mesh(tube(p,.15,60,16),pipeM,0,0,0,pf);[p[0],p[p.length-1]].forEach(([x,y,z],k)=>{const f=mesh(cyl(.23,.23,.09,24),steelM,x,Math.max(.05,y),z,pf);if(p[0][0]===-2.6)f.rotation.z=Math.PI/2})});
+  [-.22,.22].forEach(q=>mesh(cyl(.025,.025,4.1,10),steelM,1.6+q,2.1,1.22,pf));for(let y=.3;y<4.1;y+=.3)mesh(cyl(.018,.018,.44,8),steelM,1.6,y,1.22,pf).rotation.z=Math.PI/2;bake(pf);shade(pf,0,.6,9,8,.03);
+  sprite('Pipe factory','#3ee6c8',6,pf,0,6.8,0);walkway(12,-21,2,null,3);PARKOBS.push([12,-26,3.6])}
+{const bt=new THREE.Group();bt.position.set(38,0,-16);W.add(bt);{const L=[];for(let k=0;k<8;k++){const s=1.08-k*.03;L.push([vertG,null,at(0,.5+k*1.1,0,0,0,0,s,1,s)],[turn([[0,-.1],[.86,-.1],[.96,-.06],[.99,0],[.96,.06],[.86,.1],[0,.1]],40),lin('#b8545c'),at(0,1.05+k*1.1,0,0,0,0,s)])}mesh(fuse(L),boneM,0,0,0,bt);shade(bt,0,-.4,4.6,5.4,.03)}
+  bt.rotation.y=2.3;   // side view from the path, so the spines show
+
+  mesh(new THREE.TorusGeometry(1.4,.1,8,40),lampM,0,9.6,0,bt).rotation.x=Math.PI/2;sprite('Bone tower','#f0e8d8',6,bt,0,11.8,0);walkway(36,-12,2,null,-3);PARKOBS.push([38,-16,1.9])}
+{const fw=new THREE.Group();fw.position.set(30,0,22);fw.rotation.y=-.6;W.add(fw);[-1,1].forEach(q=>[-1,1].forEach(s=>{const leg=mesh(new THREE.CylinderGeometry(.12,.12,8.2,8),metal,s*1.8,3.8,q*1.1,fw);leg.rotation.z=-s*.24}));[-1,1].forEach(q=>{[1.6,3.8,5.6].forEach(y=>mesh(cyl(.07,.07,2*(1.85+.24*(3.8-y)),10),metal,0,y,q*1.1,fw).rotation.z=Math.PI/2);[-1,1].forEach(s=>mesh(turn([[0,0],[.42,0],[.42,.08],[.26,.14],[.2,.3],[0,.3]],24),metal,s*2.75,0,q*1.1,fw))});bake(fw);shade(fw,0,0,8,4,.03);
+  const wheel=new THREE.Group();wheel.position.y=7.5;fw.add(wheel);const rim=new THREE.MeshBasicMaterial({color:hot('#ff5a6e',1.8)});mesh(new THREE.TorusGeometry(6,.12,8,80),rim,0,0,0,wheel);mesh(new THREE.TorusGeometry(5.6,.06,6,80),rim,0,0,0,wheel);
+  mesh(turn([[0,-1.3],[.16,-1.3],[.16,-.6],[.42,-.55],[.5,-.45],[.5,.45],[.42,.55],[.16,.6],[.16,1.3],[0,1.3]],36),metal,0,0,0,wheel).rotation.x=Math.PI/2;for(let k=0;k<30;k++){const a=k/30*Math.PI*2;mesh(cyl(.03,.03,.42,8),metal,Math.cos(a)*5.8,Math.sin(a)*5.8,0,wheel).rotation.z=a-Math.PI/2+(k%2?.5:-.5)}bake(wheel);const gond=[];for(let k=0;k<10;k++){const a=k/10*Math.PI*2,sp=mesh(new THREE.CylinderGeometry(.04,.04,6,6),metal,Math.cos(a)*3,Math.sin(a)*3,0,wheel);sp.rotation.z=a-Math.PI/2;
+    const gc=mesh(rbcG,rbcM,Math.cos(a)*6,Math.sin(a)*6-.6,0,wheel);gc.scale.set(1.6,1.6,.7);gond.push(gc)}
+  anim.push((t,dt)=>{wheel.rotation.z+=dt*.15});const L=new THREE.PointLight(0xff5a6e,1,22);L.position.set(0,7.5,2);fw.add(L);sprite('Blood-cell wheel','#ff5a6e',6,fw,0,15.2,0);walkway(28,18,2,null,4);PARKOBS.push([30,22,2.2])}
+// lamp posts along every path, merged into two meshes
+{const post=turn([[0,0],[.17,0],[.17,.05],[.11,.1],[.07,.2],[.05,.5],[.045,1.7],[.07,1.85],[.05,1.92],[.05,2.04],[.13,2.1],[.15,2.14],[0,2.14]],18),cap=turn([[.19,2.44],[.2,2.47],[.1,2.54],[.03,2.6],[0,2.66]],18),bars=[0,1,2,3].map(k=>[Math.sin(k*1.571)*.15,Math.cos(k*1.571)*.15]);
+  mesh(fuse(LAMPS.flatMap(([x,z])=>[[post,null,at(x,0,z)],[cap,null,at(x,0,z)],...bars.map(([a,b])=>[cyl(.009,.009,.34,5),null,at(x+a,2.29,z+b)])])),std(0x59626a,{metalness:.7,roughness:.4,side:THREE.DoubleSide}),0,0,0,W);mesh(fuse(LAMPS.map(([x,z])=>[ball(.12,14,10),null,at(x,2.29,z)])),lampM,0,0,0,W)}
+// machine columns holding up the cavern
+const colG=(()=>{const L=[[turn([[0,0],[1.5,0],[1.5,.4],[1.3,.6],[1.2,.9],[.95,1.1],[.9,12],[.85,24],[0,24]],32),null]];for(let k=0;k<10;k++){const a=k/10*Math.PI*2;L.push([cyl(.09,.11,22,8),null,at(Math.sin(a)*.95,12.2,Math.cos(a)*.95)])}[4,8,13].forEach(y=>L.push([turn([[.9,y-.25],[1.12,y-.2],[1.18,y-.1],[1.18,y+.1],[1.12,y+.2],[.9,y+.25]],32),null]));return fuse(L)})();
+for(let k=0;k<14;k++){const a=k/14*Math.PI*2+.2,x=Math.sin(a)*66,z=Math.cos(a)*66;if(ZONES.some(Z=>Math.hypot(x-Z.cx,z-Z.cz)<14))continue;
+  mesh(colG,metal,x,0,z,W);[2,6,10].forEach(y=>mesh(new THREE.TorusGeometry(1.15,.1,6,32),lampM,x,y,z,W).rotation.x=Math.PI/2);PARKOBS.push([x,z,1.4])}
+const OBST=[[1,0,0,1.8],[6,0,1,1.4]];   // [zone, local x, local z, radius] inside pavilions: printer tank, Cell Diver
+function walkable(x,z){const d=Math.hypot(x,z);if(d>73||d<3.3)return false;if(PARKOBS.some(o=>Math.hypot(x-o[0],z-o[1])<o[2]))return false;
+  for(const Z of ZONES){const lx=x-Z.cx,lz=z-Z.cz,dd=Math.hypot(lx,lz);if(dd>10.6)continue;const c=Math.cos(Z.a),sn=Math.sin(Z.a),ux=lx*c-lz*sn,uz=lx*sn+lz*c;
+    if(dd>9.2)return Z.open&&Math.abs(ux)<1.5&&uz>0;   // the wall: only through an open doorway
+    return Z.open&&!OBST.some(o=>o[0]===Z.i&&Math.hypot(ux-o[1],uz-o[2])<o[3])}
+  return true}
+function nextZone(){return ORDER.find(i=>!doneF[i])}
+function openDoor(Z){Z.open=true;doorClicks.splice(doorClicks.indexOf(Z.mem),1);Z.sign.set(`${FL[Z.i].n} · ${FL[Z.i].t}`,'Now open',FL[Z.i].col);Z.ring.material.emissive.set(FL[Z.i].col).multiplyScalar(.4);
+  tone(330,.3,.06);setTimeout(()=>tone(494,.3,.06),180);setTimeout(()=>tone(660,.5,.06),360);let u=0;const f=(t,dt)=>{u+=dt;Z.mem.scale.setScalar(Math.max(.001,1-u));if(u>=1){Z.mem.visible=false;anim.splice(anim.indexOf(f),1)}};anim.push(f)}
+
+/* ---------- floor activities ---------- */
+const OP={
+ heart:{n:'Heart',e:'heart',d:3,zone:[.75,.86],sp:.7,L:[['Scaffold','The shape of the heart, in soft bio-gel.',0xe8f4f4],['Your own heart cells','Heart muscle cells grown from your skin cells.',0xff5a6e],['Blood vessels','Tiny tubes so blood can feed every cell.',0xff3355]],fin:0xff5a6e,em:0x55101c,msg:'Your new heart beats',fact:'A whole heart is the hardest organ to print: that is the 2050 part.'},
+ kidney:{n:'Kidney',e:'bean',d:2,zone:[.72,.88],sp:.58,L:[['Scaffold','The bean shape, in soft bio-gel.',0xe8f4f4],['Your own kidney cells','Grown from a tiny sample of YOUR skin.',0xc0603a],['Tiny filters','Millions of little filters that clean your blood.',0x9a3a2a]],fin:0xa8483a,em:0x3a1008,msg:'Your new kidney is ready',fact:'Most people on the US waiting list need a kidney.',src:'odg'},
+ ear:{n:'Ear',e:'ear',d:1,zone:[.68,.9],sp:.48,L:[['Shape','A 3D scan of your other ear gives the exact shape.',0xe8f4f4],['Your own cartilage cells','The soft, bendy part of your ear.',0xf2c2a8],['Skin cover','A thin layer of skin on top.',0xe0a888]],fin:0xe8b09a,em:0x2a1008,msg:'Your new ear is ready',fact:'Already real: in 2022, doctors implanted an ear printed from a patient\'s own cells.',src:'ear'},
+ skin:{n:'Skin',e:'bandage',d:1,zone:[.66,.92],sp:.45,L:[['Bottom layer','Soft fat cells that protect you.',0xf6e2b0],['Middle layer','Strong, stretchy fibres.',0xe8a890],['Top layer','The thin outer skin you can see.',0xd89a7a]],fin:0xd89a7a,em:0x2a1008,msg:'Your new skin patch is ready, for burns and wounds',fact:'Skin is flat and thin, so it is easier to print than a whole organ.'}};
+const pr={on:false,layer:0,fill:0,hold:false,ok:false,printed:false,kind:'heart',last:null};
+function startPrint(){if(pr.on)return;openM(`<p class="kk">The 2050 solution · bioprinter</p><h2>What will you print?</h2><div class="pts" style="grid-template-columns:repeat(4,1fr)">${Object.entries(OP).map(([k,o])=>`<button class="pt" data-k="${k}">${ic(o.e)}<b>${o.n}</b>Difficulty ${o.d} of 3</button>`).join('')}</div>`);
+  M.querySelectorAll('.pt').forEach(b=>b.onclick=()=>{closeM();beginPrint(b.dataset.k)})}
+function beginPrint(k){const o=OP[k];pr.kind=k;pr.on=true;pr.printed=false;pr.layer=0;pr.fill=0;setOrgan(k);printMat.vertexColors=false;printMat.needsUpdate=true;printMat.emissive.setHex(0);clipP.constant=.6;
+  $('#zone').style.left=o.zone[0]*100+'%';$('#zone').style.width=(o.zone[1]-o.zone[0])*100+'%';$('#pr').classList.add('on');$('#bar').style.display='none';$('#prfb').textContent='';showLayer();$('#hold').focus()}
+function showLayer(){const L=OP[pr.kind].L[pr.layer];$('#prt').textContent=`Layer ${pr.layer+1} of 3 · ${L[0]}`;$('#prd').textContent=L[1];printMat.color.setHex(L[2]).convertSRGBToLinear()}
+function holdOn(e){if(!pr.on)return;e&&e.preventDefault();pr.hold=true;$('#prfb').textContent=''}
+function holdOff(){if(!pr.on||!pr.hold)return;pr.hold=false;const z=OP[pr.kind].zone;
+  if(pr.fill>=z[0]&&pr.fill<=z[1]){tone(880,.15);pr.layer++;pr.fill=0;if(pr.layer>=3)return finishPrint();$('#prfb').innerHTML='<span class="good">Perfect layer</span>';showLayer()}
+  else{tone(180,.25,.07,'square');$('#prfb').innerHTML='<span class="bad">Not enough bio-ink. Hold longer, stop in the green.</span>';pr.fill=0}}
+$('#hold').addEventListener('pointerdown',holdOn);addEventListener('pointerup',holdOff);addEventListener('pointercancel',holdOff);
+addEventListener('keydown',e=>{if(e.code==='Space'&&pr.on&&!e.repeat){holdOn(e)}});addEventListener('keyup',e=>{if(e.code==='Space')holdOff()});
+function printedCard(){const o=OP[pr.last];openM(`<p class="kk">The 2050 solution</p><h2>${o.msg}</h2><div class="chips"><div>${ic('dna')}Printed from your own cells: your body will not reject it.</div><div>${ic('timer')}No donor and no waiting list: printed in days.</div><div>${ic('lightbulb')}${o.fact}</div></div>${o.src?src(o.src):''}
+  <button class="btn alt" id="mic">Microscope</button> <button class="btn alt" id="again">Print another</button> <button class="btn" id="up">Continue exploring</button>`);
+  $('#mic').onclick=microscope;$('#again').onclick=startPrint;$('#up').onclick=()=>{closeM();goFloor(2)}}
+function finishPrint(){pr.on=false;pr.ok=true;pr.printed=true;pr.last=pr.kind;const o=OP[pr.kind];$('#pr').classList.remove('on');$('#bar').style.display='';clipP.constant=99;printMat.vertexColors=true;printMat.needsUpdate=true;printMat.color.copy(lin(pr.kind==='ear'?o.fin:0xffffff));printMat.emissive.setHex(o.em).multiplyScalar(.35);gModel.visible=false;
+  tone(523,.15);setTimeout(()=>tone(659,.15),140);setTimeout(()=>tone(784,.3),280);done(1);$('#act').innerHTML=actText(1);setTimeout(printedCard,900)}
+anim.push((t,dt)=>{if(pr.on){if(pr.hold){pr.fill+=dt*OP[pr.kind].sp;if(pr.fill>=1){pr.hold=false;pr.fill=0;tone(180,.25,.07,'square');$('#prfb').innerHTML='<span class="bad">Too much bio-ink. Try the layer again.</span>'}}
+    const z=OP[pr.kind].zone;$('#fill').style.width=pr.fill*100+'%';const prog=(pr.layer+Math.min(pr.fill/((z[0]+z[1])/2),1))/3;clipP.constant=1.15+prog*2.4;
+    nozzle.position.set(Math.cos(t*5)*.7,clipP.constant+.45,Math.sin(t*5)*.4);beam.visible=pr.hold}
+  else if(!pr.printed){clipP.constant=.6;nozzle.position.set(Math.cos(t)*.5,3.7,0);beam.visible=false}
+  else{nozzle.position.set(0,3.75,0);beam.visible=false;pModel.rotation.y=t*.6;pModel.scale.setScalar((pr.kind==='ear'?1.3:pr.kind==='skin'?1:1.1)*(pr.kind==='heart'?1+.07*Math.max(0,Math.sin(t*6)):1))}});
+// microscope: skin cells turn into heart cells that beat together (2D canvas inside the card)
+function microscope(){openM(`<p class="kk">Microscope · your own cells</p><h2 id="mh">Skin cells from your arm</h2><canvas id="mc" width="560" height="320"></canvas>
+  <p id="mp">Flat, quiet skin cells. In 2050, a signal will turn them into heart cells.</p><button class="btn" id="zap">Send the 2050 signal</button>`);
+  const c=$('#mc'),g=c.getContext('2d'),C=[];for(let i=0;i<22;i++)C.push({x:40+Math.random()*480,y:30+Math.random()*260,r:26+Math.random()*10,a:Math.random()*6,v:6+Math.floor(Math.random()*3)});
+  let u=0,go=false,t0=performance.now(),lastBeat=0;
+  $('#zap').onclick=()=>{go=true;$('#zap').remove();tone(300,.6,.06,'sawtooth');setTimeout(()=>{$('#mh').textContent='Now they are heart cells';$('#mp').innerHTML=`They beat together, like a tiny heart. Already real: since 2007, scientists can turn human skin cells into stem cells. It won the Nobel Prize in 2012.${src('nobel')}`},2600)};
+  (function draw(){if(!document.body.contains(c))return;const t=(performance.now()-t0)/1000;if(go)u=Math.min(1,u+.012);
+    const beat=u>=1?Math.max(0,Math.sin(t*6.3))**8:0;if(u>=1&&beat>.9&&t-lastBeat>.6){lastBeat=t;tone(90,.15,.05,'sine')}
+    g.fillStyle='#1a0a10';g.fillRect(0,0,560,320);C.forEach(p=>{const r=p.r*(1-.25*u)*(1+.12*beat),col=`rgb(${Math.round(230-20*u)},${Math.round(190-130*u)},${Math.round(150-60*u)})`;
+      g.beginPath();for(let k=0;k<=p.v;k++){const an=p.a+k/p.v*Math.PI*2,rr=r*(1+(1-u)*.35*Math.sin(an*3+p.a));const x=p.x+Math.cos(an)*rr*(1+.6*(1-u)),y=p.y+Math.sin(an)*rr*(1-.3*(1-u));k?g.lineTo(x,y):g.moveTo(x,y)}
+      g.closePath();g.fillStyle=col;g.fill();g.fillStyle=`rgba(80,20,30,${.5+.3*u})`;g.beginPath();g.arc(p.x,p.y,r*.28,0,7);g.fill()});
+    if(u>0&&u<1){g.fillStyle=`rgba(62,230,200,${.35*(1-Math.abs(u-.5)*2)})`;g.fillRect(0,0,560,320)}requestAnimationFrame(draw)})()}
+function journey(){done(5);const nm=chosen>=0?PEOPLE[chosen].n.split(',')[0]:'one patient';tone(784,.3);
+  openM(`<p class="kk">Your journey</p><h2>From waiting lists to printed hearts</h2><div class="chips">
+  <div>${ic('hourglass')}2025: you gave the only heart to ${nm}. Four people kept waiting.</div><div>${ic('droplet')}You rode your own bloodstream and caught ${ride.best} stem cells.</div><div>${ic('printer')}2050: you printed a new ${(OP[pr.last||'heart'].n).toLowerCase()} from a patient's own cells.</div>
+  <div>${ic('drone')}You emptied a waiting list of 6 people${emerg.done?' and saved an emergency patient in time':''}.</div><div>${ic('coins')}But 2 of 3 people could not pay for a printed heart.</div><div>${ic('scale')}As the jury, you judged 2 cases about fairness and your own cells.</div><div>${ic('users')}You met 3 new jobs that will exist by 2050.</div></div>
+  <p><b>Our view: balanced.</b> Printed organs could end waiting lists, but only if they are safe, tested for many years, and fair for everyone.</p>
+  <button class="btn alt" id="srcs">Sources & team</button> <button class="btn" id="again">Explore again</button>`);$('#srcs').onclick=sources;$('#again').onclick=()=>location.reload()}
+function sources(){openM(`<p class="kk">Print Me a Heart · Future Expo 2050</p><h2>Sources</h2><ul class="links">${Object.values(SRC).map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a></li>`).join('')}</ul><p class="src">Patients' names and the prices are imagined. Every number comes from the sources above.</p><p class="src">Music: “Hearty” by Bensound (bensound.com).</p><h2>Our team</h2><p>Add your names here.</p>`)}
+function actText(i){if(i===6)return ride.best>=10?'Cells collected · ride again':'Ride the bloodstream';if(i===0)return chosen<0?'Click a patient to give the heart':'See what happened';
+  if(i===1)return pr.ok?'Print another organ':'Print an organ';
+  if(i===2)return nextP<6?`${PAT[nextP][0].split(',')[0]} needs a ${PAT[nextP][1].toLowerCase()}: click its jar`:emerg.on?`Send a ${emerg.need.toLowerCase()} now`:emerg.done?'Waiting list empty':'Emergency coming…';
+  if(i===3)return phase3===0?'Click a person to try to buy a heart':phase3===1?(alarms.every(a=>a.read)?'Enter the courtroom':`Check the risk alarms (${alarms.filter(a=>a.read).length}/3)`):phase3===2?'Judge the case':'Floor done';
+  if(i===4)return met.every(Boolean)?'You met everyone':`Click a worker to meet them (${met.filter(Boolean).length}/3)`;
+  return 'See your journey'}
+const ACT=[chooseList,startPrint,()=>{if(emerg.on)return pickEmergency(jars.find(j=>!j.used&&ORG[j.k][0]===emerg.need));if(emerg.done)return benefits2();if(nextP>=6)return startEmergency();const p=PAT[nextP];pickJar(jars.find(j=>!j.used&&ORG[j.k][0]===p[1]))},
+  ()=>{if(phase3===1)return alarms.every(a=>a.read)?startCourt():riskNext();if(phase3>=2)return courtCard();const k=BP.findIndex(p=>!p.tried);if(k>=0)tryBuy(k)},()=>meet(Math.max(0,met.indexOf(false))),journey,rideIntro];
+
+/* ---------- walking, finding pavilions, clues ---------- */
+let cur=-2;const doneF=[0,0,0,0,0,0,0],seen=[],view=innerWidth<innerHeight?{yaw:Math.PI,pitch:-.2}:{yaw:Math.PI+.42,pitch:.12},P={x:0,z:-11},keys=new Set();let path=[];
+let spectator=false;
+function escMenu(on){const E=$('#esc');E.classList.toggle('on',on);if(!on)return lock();keys.clear();path=[];$('#escMode').textContent=(spectator?'Spectator':'Interactive')+' mode';$('#escSwap').innerHTML=ic('repeat')+'Switch to '+(spectator?'interactive':'spectator')+' mode'}
+addEventListener('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented||$('#intro')||performance.now()-unlockT<300)return;escMenu(!$('#esc').classList.contains('on'))});
+$('#escBack').onclick=()=>escMenu(false);$('#escClue').onclick=()=>{escMenu(false);clue()};$('#escReset').onclick=()=>location.reload();
+$('#escSwap').onclick=()=>{spectator=!spectator;escMenu(false);msg(spectator?'Spectator mode: just walk into a room to unlock the next one.':"Interactive mode: play each room's minigame to unlock the next one.");if(spectator&&cur>=0)done(cur)};
+const paintStack=()=>$('#fnum').innerHTML=stack(doneF.filter(Boolean).length);paintStack();
+function done(i){if(doneF[i])return;doneF[i]=1;paintStack();const j=ORDER.indexOf(i),Z=ZONES[j+1];if(Z){openDoor(Z);msg(`${FL[Z.i].t} is now open, somewhere in the park. Go and find it. Stuck? Press E in the park for a clue.`)}}
+function goFloor(){closeM()}
+function clue(){const n=nextZone();if(n===undefined)return msg('You have finished every zone. Thank you for visiting!');const Z=ZONES[ORDER.indexOf(n)],dx=Z.cx+Math.sin(Z.a)*12-P.x,dz=Z.cz+Math.cos(Z.a)*12-P.z,d=Math.hypot(dx,dz);
+  const rel=Math.atan2(Math.sin(Math.atan2(-dx,-dz)-view.yaw),Math.cos(Math.atan2(-dx,-dz)-view.yaw)),where=Math.abs(rel)<.6?'straight ahead':Math.abs(rel)>2.4?'behind you':rel>0?'to your left':'to your right';
+  msg(`Clue: ${FL[n].t} is ${CLUE[n]}. Its door is ${where}, about ${Math.round(d)} steps away.`)}
+function guideText(){return nextZone()===undefined?'All zones done':ic('compass')+'Need a clue?'}
+function enterZone(k){const was=cur;cur=k;if(was===1&&pr.on){pr.on=false;$('#pr').classList.remove('on');$('#bar').style.display=''}
+  R.toneMappingExposure=.85;const F=k>=0?FL[k]:{k:'Future Expo 2050',t:'The Body Park',y:'Inside the body'};
+  $('#fk').textContent=k>=0?`Zone ${F.n} · ${F.k}`:F.k;$('#ft').textContent=`${F.y} · ${F.t}`;bloom.strength=k===0?.35:k===2?.5:.7;$('#act').innerHTML=k>=0?actText(k):guideText();
+  if(k>=0&&!seen.includes(k)){seen.push(k);const L=LINES['f'+k].replace(/^Zone \d+ · [^.]*\.\s*/,'');openM(`<p class="kk">Zone ${F.n} · ${F.y} · ${F.k}</p><h2>${F.t}</h2><p>${L}</p><button class="btn" data-close>Start exploring</button>`);narrate(F.t+'. '+L,true)}if(k>=0&&spectator)done(k)}   // each room's instructions show once, on the first visit
+$('#act').onclick=()=>cur>=0?ACT[cur]():clue();
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;keys.add(e.code);if(/Arrow|Key[WASD]/.test(e.code))path=[]});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+function walk(dt){if(M.className||pr.on)return;const k=c=>keys.has(c)?1:0,f=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),sd=k('KeyD')-k('KeyA');view.yaw+=(k('ArrowLeft')-k('ArrowRight'))*dt*1.9;
+  let mx=0,mz=0;const sy=Math.sin(view.yaw),cy=Math.cos(view.yaw);
+  if(f||sd){mx=-sy*f+cy*sd;mz=-cy*f-sy*sd}
+  else if(path.length){const w=path[0],dx=w[0]-P.x,dz=w[1]-P.z,d=Math.hypot(dx,dz);if(d<.5){path.shift();return}mx=dx/d;mz=dz/d;view.yaw+=Math.atan2(Math.sin(Math.atan2(-mx,-mz)-view.yaw),Math.cos(Math.atan2(-mx,-mz)-view.yaw))*Math.min(1,dt*4)}
+  const l=Math.hypot(mx,mz);if(!l)return;const sp=(keys.has('ShiftLeft')||path.length?6.5:4.2)*dt/l;mx*=sp;mz*=sp;
+  if(walkable(P.x+mx,P.z+mz)){P.x+=mx;P.z+=mz}else if(walkable(P.x+mx,P.z))P.x+=mx;else if(walkable(P.x,P.z+mz))P.z+=mz;else path=[]}
+function zones(){let k=-1;ZONES.forEach(Z=>{const d=Math.hypot(P.x-Z.cx,P.z-Z.cz);floors[Z.i].visible=d<90;Z.lights.forEach(l=>l.visible=d<16);
+    if(!Z.found&&d<20){Z.found=true;msg(Z.open?`You found ${FL[Z.i].t}`:`You found ${FL[Z.i].t}. It is locked for now.`)}
+    if(Z.open&&d<9.6)k=Z.i});if(k!==cur)enterZone(k)}
+// park map: paths and landmarks always, pavilions only once you have found them
+const mp=$('#map'),mg=mp.getContext('2d');
+function drawMap(t){const S2=180/76;mg.clearRect(0,0,360,360);mg.save();mg.translate(180,180);mg.fillStyle='rgba(74,40,40,.6)';mg.beginPath();mg.arc(0,0,74*S2,0,7);mg.fill();
+  mg.lineCap='round';mg.lineWidth=6;PATHS.forEach(q=>{if(q.zone&&!q.zone.found)return;mg.strokeStyle='rgba(255,200,190,.45)';mg.beginPath();q.pts.forEach((p,i)=>i?mg.lineTo(p.x*S2,p.z*S2):mg.moveTo(p.x*S2,p.z*S2));mg.stroke()});
+  ZONES.forEach(Z=>{if(!Z.found)return;const col=Z.open?FL[Z.i].col:'#666';mg.globalAlpha=Z.open?.9:.5;mg.fillStyle=col;mg.beginPath();mg.arc(Z.cx*S2,Z.cz*S2,10*S2,0,7);mg.fill();mg.globalAlpha=1;
+    mg.fillStyle='#fff';mg.font='600 24px "Instrument Sans",sans-serif';mg.textAlign='center';mg.textBaseline='middle';if(Z.open&&!doneF[Z.i])mg.fillText(FL[Z.i].n,Z.cx*S2,Z.cz*S2);else icDraw(mg,Z.open?'check':'lock',Z.cx*S2,Z.cz*S2,26,'#fff')});
+  mg.fillStyle='#ff5a6e';mg.beginPath();mg.arc(0,0,9*S2,0,7);mg.fill();
+  mg.translate(P.x*S2,P.z*S2);mg.rotate(-view.yaw);mg.fillStyle='#ffe08a';mg.beginPath();mg.moveTo(0,-14);mg.lineTo(9,9);mg.lineTo(-9,9);mg.closePath();mg.fill();mg.restore()}
+
+/* ---------- look around + click ---------- */
+const cv=$('#gl'),ray=new THREE.Raycaster(),v2=new THREE.Vector2(),tip=$('#tip');
+const rp=comp.passes[0];
+/* first person: the mouse stays locked; it is free only while a card, the pause menu or the intro is up */
+const freeMouse=()=>!!(M.className||$('#esc').classList.contains('on')||$('#intro'));
+function lock(){if(!freeMouse()&&document.pointerLockElement!==cv)Promise.resolve(cv.requestPointerLock()).catch(()=>{})}
+let unlockT=0;
+document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===cv;document.body.classList.toggle('locked',on);
+  if(on){if(freeMouse())document.exitPointerLock();return}
+  unlockT=performance.now();keys.clear();holdOff();tip.style.display='none';if(!freeMouse())escMenu(true)});   // Esc (or leaving the window) released the lock: pause
+function pick(){ray.setFromCamera(v2.set(0,0),cam);const h=ray.intersectObjects(cur>=0?clicks[cur].concat(doorClicks):doorClicks,false)[0];return h&&h.distance<16?h.object:null}
+cv.addEventListener('pointerdown',e=>{if(document.pointerLockElement!==cv)lock();if(e.button)return;if(pr.on)return holdOn(e);if(mode!=='walk')return;const o=pick();if(o){tip.style.display='none';path=[];o.userData.fn()}else if($('#sub').classList.contains('on'))$('#sub').click()});
+addEventListener('mousemove',e=>{if(freeMouse())return;const c=(v,a,b)=>Math.max(a,Math.min(b,v));
+  if(mode==='ride'){aim.x=c(aim.x+e.movementX/innerWidth*2,-1,1);aim.y=c(aim.y+e.movementY/innerHeight*2,-1,1);return}
+  view.yaw-=e.movementX*.0025;view.pitch=c(view.pitch-e.movementY*.0025,-.7,.8)});
+function aimTip(){const o=!freeMouse()&&mode==='walk'&&!pr.on?pick():null;if(o){tip.style.display='block';tip.textContent=o.userData.tip;tip.style.left=innerWidth/2+14+'px';tip.style.top=innerHeight/2+14+'px'}else tip.style.display='none'}
+addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyM')return setSound(!sound);if(e.code==='KeyN')return setNarrator(!narrator);if(freeMouse())return;if(e.code==='KeyE'&&mode==='walk'&&!pr.on)$('#act').click()});
+
+/* ---------- loop ---------- */
+const clock=new THREE.Clock();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  if(mode==='ride')rideTick(dt,t);else{walk(dt);zones();cam.position.set(P.x,1.7,P.z);cam.rotation.set(view.pitch,view.yaw,0);drawMap(t);aimTip()}
+  anim.forEach(f=>f(t,dt));comp.render()}
+addEventListener('resize',()=>{size();tc.aspect=cam.aspect;tc.updateProjectionMatrix()});size();frame();
+$('#spec').onclick=()=>{spectator=true;LINES.hub=LINES.hub.replace('finish one to unlock the next','walk into one to unlock the next');$('#enter').onclick()};
+$('#enter').onclick=()=>{$('#intro').remove();view.yaw=Math.PI;view.pitch=0;tone(523,.2);startMusic();say('hub');lock()};
+</script>
+</body>
+</html>
