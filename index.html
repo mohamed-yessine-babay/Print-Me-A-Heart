@@ -91,6 +91,7 @@ body.riding :is(#hud,#bar,#map,#sub,#keys,#tip,#cross,#voice,#narr),body:has(#in
 #fill{position:absolute;top:0;bottom:0;left:0;width:0;background:var(--ink)}
 #hold{width:100%;user-select:none;-webkit-user-select:none;touch-action:none}
 #esc .card{max-width:400px;display:grid;gap:8px}#esc h2{margin:0}#escMode{color:var(--sec);margin-bottom:12px}#esc .btn{margin:0;justify-content:flex-start;padding:8px 16px}
+.vol{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:10px;font-weight:500}.vol input{flex:1;min-width:0;height:24px;margin:0 8px;accent-color:var(--red);color-scheme:dark;cursor:pointer}.vol input:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}.vol output{width:44px;text-align:right;color:var(--sec);font-variant-numeric:tabular-nums}
 
 /* title screen: the park's 3D heart is the picture, the text sits on the calm side */
 #intro{position:fixed;inset:0;z-index:9;display:flex;align-items:center;padding:32px clamp(24px,7vw,112px);background:linear-gradient(90deg,var(--bg) 24%,rgba(23,16,16,.86) 42%,rgba(23,16,16,0) 66%)}
@@ -125,7 +126,7 @@ body.riding :is(#hud,#bar,#map,#sub,#keys,#tip,#cross,#voice,#narr),body:has(#in
   <p class="how">Explore a theme park inside the body and find 7 hidden pavilions</p>
   <div class="modes"><button class="btn" id="enter">Interactive mode<small>Play each minigame to unlock the next room</small></button><button class="btn alt" id="spec">Spectator mode<small>Just walk in: each room unlocks the next</small></button></div>
   <div class="ctl"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk</span><span>Mouse to look</span><span>Click to use</span></div></div></div>
-<div id="esc"><div class="card"><h2>Paused</h2><p id="escMode"></p><button class="btn" id="escBack"><i data-ic="play"></i>Resume</button><button class="btn alt" id="escClue"><i data-ic="compass"></i>Need a clue?</button><button class="btn alt" id="escSwap"></button><button class="btn alt" id="escSound"></button><button class="btn alt" id="escNarr"></button><button class="btn alt" id="escReset"><i data-ic="rotate-ccw"></i>Start again</button></div></div>
+<div id="esc"><div class="card"><h2>Paused</h2><p id="escMode"></p><button class="btn" id="escBack"><i data-ic="play"></i>Resume</button><button class="btn alt" id="escClue"><i data-ic="compass"></i>Need a clue?</button><button class="btn alt" id="escSwap"></button><label class="vol"><i data-ic="volume-2"></i>Volume<input type="range" id="escVol" min="0" max="100" step="5" value="100"><output id="escVolN" for="escVol">100%</output></label><button class="btn alt" id="escSound"></button><button class="btn alt" id="escNarr"></button><button class="btn alt" id="escReset"><i data-ic="rotate-ccw"></i>Start again</button></div></div>
 <script>
 const $=s=>document.querySelector(s),M=$('#m');
 /* icons: lucide (ISC license); lungs and liver drawn to match. ic() for HTML, icDraw() for the canvas signs */
@@ -165,11 +166,15 @@ let AC=null;const Q=[];   // messages on screen, newest first
 /* M or the Sound button mutes everything; N or the Narrator button mutes only the narrator */
 let sound=true,narrator=true,cardVoice=null;
 function narrate(t,card){if(!sound||!narrator||!window.speechSynthesis)return;
-  if(!cardVoice)speechSynthesis.cancel();   // the newest message is read right away, but a room card is never cut off
-  const u=new SpeechSynthesisUtterance(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F·★]/gu,' '));u.lang='en-US';u.rate=.95;
-  if(card){cardVoice=u;u.onend=u.onerror=()=>{if(cardVoice===u)cardVoice=null}}speechSynthesis.speak(u)}
-function hush(){cardVoice=null;if(window.speechSynthesis)speechSynthesis.cancel()}
+  if(!cardVoice)hush();   // the newest message is read right away, but a room card is never cut off
+  speak(t.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F·★]/gu,' '),card)}
+let vol=1,voices=[];   // overall volume 0 to 1 (pause menu slider); voices: what the narrator is reading or has queued
+function speak(t,card){const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.95;u.volume=vol;u.card=card;u.at=0;u.onboundary=e=>{u.at=e.charIndex};
+  u.onend=u.onerror=()=>{voices=voices.filter(x=>x!==u);if(cardVoice===u)cardVoice=null};if(card)cardVoice=u;voices.push(u);speechSynthesis.speak(u)}
+function hush(){cardVoice=null;voices=[];if(window.speechSynthesis)speechSynthesis.cancel()}
 const music=new Audio('bensound-hearty.mp3');music.loop=true;music.volume=.4;   // background song, looped
+$('#escVol').oninput=e=>{vol=e.target.value/100;music.volume=.4*vol;$('#escVolN').textContent=e.target.value+'%'};
+$('#escVol').onchange=()=>{const rest=voices;if(!rest.length)return;hush();rest.forEach(u=>speak(u.text.slice(u.at),u.card))};   // a voice cannot change volume mid-sentence: carry on from the current word
 function startMusic(){music.muted=!sound;music.play().catch(()=>{})}
 function setSound(on){sound=on;music.muted=!on;if(!on)hush();paintAudio()}
 $('#voice').onclick=$('#escSound').onclick=()=>setSound(!sound);
@@ -181,7 +186,7 @@ function msg(t){if(Q[0]===t)return;const i=Q.indexOf(t);if(i>0)Q.splice(i,1);Q.u
   const s=$('#sub');s.innerHTML=Q.map(m=>`<p>${esc(m)}</p>`).join('')+'<small>Click anywhere to close</small>';s.classList.add('on');narrate(t)}
 $('#sub').onclick=()=>{Q.length=0;$('#sub').classList.remove('on')};
 const say=k=>msg(LINES[k]);
-function tone(f,d,v,type){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(v||.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function tone(f,d,v,type){if(!sound||!vol)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime((v||.06)*vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
 const ding=()=>{tone(1318,.6,.08);setTimeout(()=>tone(1046,.9,.08),220)};
 
 /* ---------- modal ---------- */
